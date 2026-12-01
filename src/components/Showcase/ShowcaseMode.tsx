@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   DISPLAY_BRANCH_ORDER,
+  type BranchName,
   type BranchStat,
   type FamilyGraph,
   type FamilyMember,
@@ -20,11 +21,15 @@ import {
   FamilyCrestSvg,
   GenerationBadgeSvg,
   HeritageFrameSvg,
+  ShowcaseAmbientIcon,
+  ShowcaseBranchIcon,
+  ShowcaseCulturalIcon,
   ShowcaseExitIcon,
   ShowcaseFocusTreeIcon,
   ShowcaseNextIcon,
   ShowcasePauseIcon,
   ShowcasePlayIcon,
+  ShowcasePortraitToggleIcon,
   ShowcasePrevIcon,
   ShowcaseThemeIcon,
 } from './FamilyOrnaments';
@@ -37,6 +42,14 @@ export interface ShowcaseModeProps {
   onFocusMemberInTree: (memberId: string) => void;
   onExitShowcase: () => void;
 }
+
+type ShowcaseSection =
+  | 'welcome'
+  | 'stats'
+  | 'branches'
+  | 'memorial'
+  | 'cultural'
+  | 'stories';
 
 type ShowcaseSlide =
   | {
@@ -51,11 +64,60 @@ type ShowcaseSlide =
     }
   | {
       id: string;
+      type: 'branch';
+      section: 'branches';
+      branchStat: BranchStat;
+      branchIndex: number;
+    }
+  | {
+      id: 'memorial';
+      type: 'memorial';
+      section: 'memorial';
+    }
+  | {
+      id: 'cultural';
+      type: 'cultural';
+      section: 'cultural';
+    }
+  | {
+      id: string;
       type: 'member';
       section: 'stories';
       member: FamilyMember;
       generationTitle: string;
     };
+
+interface BranchGen3Lineage {
+  member: FamilyMember;
+  spouses: FamilyMember[];
+  gen4Children: Array<{
+    member: FamilyMember;
+    spouses: FamilyMember[];
+  }>;
+}
+
+interface BranchGen2Unit {
+  unitKey: string;
+  primary: FamilyMember;
+  spouses: FamilyMember[];
+  gen3Lineages: BranchGen3Lineage[];
+}
+
+interface BranchPanoramaData {
+  founders: Array<{
+    unitKey: string;
+    primary: FamilyMember;
+    spouses: FamilyMember[];
+  }>;
+  gen2Units: BranchGen2Unit[];
+  unlinkedMembers: FamilyMember[];
+  primaryFocusMember: FamilyMember | null;
+}
+
+interface CulturalHighlightItem {
+  member: FamilyMember;
+  reasonTag: string;
+}
 
 const SLIDE_INTERVAL_MS = 7500;
 const MAX_FEATURED_PER_GENERATION = 4;
@@ -112,7 +174,7 @@ function scoreMemberForShowcase(member: FamilyMember, graph: FamilyGraph): numbe
 }
 
 /**
- * 依世代 1 -> 4 精選代表性成員（確保涵蓋各支系長輩、雙語族語原名、超長姓名、異體字與照片／生平紀錄）
+ * 依世代 1 -> 4 精選代表性成員（僅在「人像特寫」切換開啟時附加於展演尾段）
  */
 function buildCuratedMemberSlides(graph: FamilyGraph): ShowcaseSlide[] {
   const maxGen = Math.max(4, graph.stats.maxGeneration);
@@ -141,18 +203,13 @@ function buildCuratedMemberSlides(graph: FamilyGraph): ShowcaseSlide[] {
       }
     };
 
-    // 1. 有照片或真實生平者優先
     tryPick(
       (m) => m.photoFile.trim().length > 0 || sanitizeShowcaseText(m.bio).length > 0,
     );
-    // 2. 優先挑選具族語雙語原名者（如 王明賢 Paqerilas vencilj、涂憲政 Lavakau pakedavai、王唯宇 Kui kaluvung）
     tryPick((m) => m.altName.trim().includes(' '));
-    // 3. 優先挑選超長姓名成員（如 佬祖.魯魯安.達拉拔丹、朴給荲安·伐夫勒安）
     tryPick((m) => Array.from(m.name.trim()).length >= 6);
-    // 4. 優先挑選異體字成員（如 潘㨗明、潘姸心、張朵姷）
     tryPick((m) => RARE_HANZI_PATTERN.test(m.name));
 
-    // 5. 第 1 代確保橫跨不同支系代表
     if (gen === 1) {
       const seenBranches = new Set(picked.map((m) => m.branch));
       for (const candidate of candidates) {
@@ -165,7 +222,6 @@ function buildCuratedMemberSlides(graph: FamilyGraph): ShowcaseSlide[] {
       }
     }
 
-    // 6. 補足至該世代名額
     for (const candidate of candidates) {
       if (picked.length >= MAX_FEATURED_PER_GENERATION) break;
       if (!pickedIds.has(candidate.id)) {
@@ -242,6 +298,184 @@ function sortBranchesForDisplay(branches: BranchStat[]): BranchStat[] {
   });
 }
 
+/**
+ * 依支系建構完整世系結構（第 1 代創始長輩 -> 第 2 代家庭單元 -> 第 3/4 代子孫），
+ * 確保該支系每一位成員皆清晰呈現於正確家族脈絡中。
+ */
+function buildBranchPanorama(
+  branchName: BranchName,
+  graph: FamilyGraph,
+): BranchPanoramaData {
+  const branchMembers = graph.realMembers.filter((m) => m.branch === branchName);
+  const renderedIds = new Set<string>();
+
+  const getPairedSpouses = (primary: FamilyMember): FamilyMember[] => {
+    const unitId = graph.memberToUnitId.get(primary.id);
+    const unit = unitId ? graph.unitsById.get(unitId) : undefined;
+    const spouseIds = unit ? unit.spouseIds : primary.spouseIds;
+    const result: FamilyMember[] = [];
+
+    for (const sid of spouseIds) {
+      const spouse = graph.byId.get(sid);
+      if (spouse && spouse.branch === branchName && !renderedIds.has(spouse.id)) {
+        result.push(spouse);
+        renderedIds.add(spouse.id);
+      }
+    }
+    return result;
+  };
+
+  // 1. 第 1 代創始長輩／夫妻
+  const founders: BranchPanoramaData['founders'] = [];
+  const gen1Members = branchMembers.filter((m) => m.generation === 1);
+
+  for (const m of gen1Members) {
+    if (renderedIds.has(m.id)) continue;
+    const unitId = graph.memberToUnitId.get(m.id);
+    const unit = unitId ? graph.unitsById.get(unitId) : undefined;
+    // 若此人為某個 Gen1 單元的配偶，優先等主成員建立夫妻卡
+    if (unit && unit.primaryId !== m.id) {
+      const primary = graph.byId.get(unit.primaryId);
+      if (primary && primary.branch === branchName && primary.generation === 1) {
+        continue;
+      }
+    }
+
+    renderedIds.add(m.id);
+    const spouses = getPairedSpouses(m);
+    founders.push({
+      unitKey: unit?.unitId ?? `founder-${m.id}`,
+      primary: m,
+      spouses,
+    });
+  }
+
+  // 若仍有未配對到的 Gen 1 成員，補齊加入
+  for (const m of gen1Members) {
+    if (!renderedIds.has(m.id)) {
+      renderedIds.add(m.id);
+      founders.push({
+        unitKey: `founder-${m.id}`,
+        primary: m,
+        spouses: [],
+      });
+    }
+  }
+
+  // 2. 第 2 代家庭單元（含配偶、第 3 代子女與第 4 代孫輩）
+  const gen2Units: BranchGen2Unit[] = [];
+  const gen2Members = branchMembers.filter((m) => m.generation === 2);
+
+  for (const m of gen2Members) {
+    if (renderedIds.has(m.id)) continue;
+    const unitId = graph.memberToUnitId.get(m.id);
+    const unit = unitId ? graph.unitsById.get(unitId) : undefined;
+    if (unit && unit.primaryId !== m.id) {
+      const primary = graph.byId.get(unit.primaryId);
+      if (primary && primary.branch === branchName && primary.generation === 2) {
+        continue;
+      }
+    }
+
+    renderedIds.add(m.id);
+    const spouses = getPairedSpouses(m);
+
+    // 取得該單元下的第 3 代子女單元
+    const gen3Lineages: BranchGen3Lineage[] = [];
+    const childUnits = unit
+      ? unit.childUnitIds
+          .map((cid) => graph.unitsById.get(cid))
+          .filter((cu): cu is NonNullable<typeof cu> => Boolean(cu))
+      : [];
+
+    for (const cu of childUnits) {
+      const childPrimary = graph.byId.get(cu.primaryId);
+      if (
+        !childPrimary ||
+        childPrimary.branch !== branchName ||
+        renderedIds.has(childPrimary.id)
+      ) {
+        continue;
+      }
+
+      renderedIds.add(childPrimary.id);
+      const childSpouses = getPairedSpouses(childPrimary);
+
+      const gen4Children: BranchGen3Lineage['gen4Children'] = [];
+      for (const grandUnitId of cu.childUnitIds) {
+        const gu = graph.unitsById.get(grandUnitId);
+        if (!gu) continue;
+        const grandPrimary = graph.byId.get(gu.primaryId);
+        if (
+          !grandPrimary ||
+          grandPrimary.branch !== branchName ||
+          renderedIds.has(grandPrimary.id)
+        ) {
+          continue;
+        }
+        renderedIds.add(grandPrimary.id);
+        const grandSpouses = getPairedSpouses(grandPrimary);
+        gen4Children.push({
+          member: grandPrimary,
+          spouses: grandSpouses,
+        });
+      }
+
+      gen3Lineages.push({
+        member: childPrimary,
+        spouses: childSpouses,
+        gen4Children,
+      });
+    }
+
+    // 補充直屬父母指向此成員但尚未納入 unit.childUnitIds 的第 3 代子女
+    for (const directChild of graph.getChildren(m.id)) {
+      if (
+        directChild.branch === branchName &&
+        directChild.generation === 3 &&
+        !renderedIds.has(directChild.id)
+      ) {
+        renderedIds.add(directChild.id);
+        const childSpouses = getPairedSpouses(directChild);
+        const gen4Children: BranchGen3Lineage['gen4Children'] = [];
+        for (const grand of graph.getChildren(directChild.id)) {
+          if (grand.branch === branchName && !renderedIds.has(grand.id)) {
+            renderedIds.add(grand.id);
+            gen4Children.push({
+              member: grand,
+              spouses: getPairedSpouses(grand),
+            });
+          }
+        }
+        gen3Lineages.push({
+          member: directChild,
+          spouses: childSpouses,
+          gen4Children,
+        });
+      }
+    }
+
+    gen2Units.push({
+      unitKey: unit?.unitId ?? `gen2-${m.id}`,
+      primary: m,
+      spouses,
+      gen3Lineages,
+    });
+  }
+
+  // 3. 安全網：任何尚未歸入上述單元的支系成員（例如獨立節點或第 3/4 代無第 2 代父節點者）
+  const unlinkedMembers = branchMembers.filter((m) => !renderedIds.has(m.id));
+  const primaryFocusMember =
+    founders[0]?.primary ?? gen2Units[0]?.primary ?? branchMembers[0] ?? null;
+
+  return {
+    founders,
+    gen2Units,
+    unlinkedMembers,
+    primaryFocusMember,
+  };
+}
+
 export function ShowcaseMode({
   graph,
   theme,
@@ -249,18 +483,98 @@ export function ShowcaseMode({
   onFocusMemberInTree,
   onExitShowcase,
 }: ShowcaseModeProps) {
-  const slides = useMemo<ShowcaseSlide[]>(() => {
-    return [
-      { id: 'welcome', type: 'welcome', section: 'welcome' },
-      { id: 'stats', type: 'stats', section: 'stats' },
-      ...buildCuratedMemberSlides(graph),
-    ];
-  }, [graph]);
+  const [showPortraitSlides, setShowPortraitSlides] = useState<boolean>(false);
+  const [ambientMode, setAmbientMode] = useState<boolean>(false);
 
   const orderedBranches = useMemo(
     () => sortBranchesForDisplay(graph.stats.branches),
     [graph.stats.branches],
   );
+
+  const slides = useMemo<ShowcaseSlide[]>(() => {
+    const base: ShowcaseSlide[] = [
+      { id: 'welcome', type: 'welcome', section: 'welcome' },
+      { id: 'stats', type: 'stats', section: 'stats' },
+      ...orderedBranches.map((branchStat, idx) => ({
+        id: `branch-${branchStat.branch}`,
+        type: 'branch' as const,
+        section: 'branches' as const,
+        branchStat,
+        branchIndex: idx + 1,
+      })),
+      { id: 'memorial', type: 'memorial', section: 'memorial' },
+      { id: 'cultural', type: 'cultural', section: 'cultural' },
+    ];
+
+    if (showPortraitSlides) {
+      base.push(...buildCuratedMemberSlides(graph));
+    }
+
+    return base;
+  }, [graph, orderedBranches, showPortraitSlides]);
+
+  const branchPanoramas = useMemo(() => {
+    const map = new Map<string, BranchPanoramaData>();
+    for (const b of orderedBranches) {
+      map.set(b.branch, buildBranchPanorama(b.branch, graph));
+    }
+    return map;
+  }, [orderedBranches, graph]);
+
+  const deceasedMembers = useMemo(() => {
+    const branchOrder = new Map<string, number>(
+      DISPLAY_BRANCH_ORDER.map((name, idx) => [name, idx]),
+    );
+    return graph.realMembers
+      .filter((m) => m.isDeceased)
+      .sort((a, b) => {
+        if (a.generation !== b.generation) return a.generation - b.generation;
+        const ba = branchOrder.get(a.branch) ?? 99;
+        const bb = branchOrder.get(b.branch) ?? 99;
+        if (ba !== bb) return ba - bb;
+        return a.id.localeCompare(b.id, 'en');
+      });
+  }, [graph.realMembers]);
+
+  const culturalHighlights = useMemo<CulturalHighlightItem[]>(() => {
+    const items: CulturalHighlightItem[] = [];
+    const seen = new Set<string>();
+
+    // 1. 優先收錄全部具族語／原名紀錄者（9 位）
+    for (const m of graph.realMembers) {
+      if (m.altName.trim().length > 0) {
+        seen.add(m.id);
+        const hasRare = RARE_HANZI_PATTERN.test(m.name);
+        const isLong = Array.from(m.name.trim()).length >= 6;
+        const reasonTag = hasRare
+          ? '族語原名・異體字'
+          : isLong
+            ? '族語原名・長名傳承'
+            : '族語原名紀錄';
+        items.push({ member: m, reasonTag });
+      }
+    }
+
+    // 2. 補充代表性長姓名與罕見異體字成員（如 佬祖.魯魯安.達拉拔丹、朴給荲安·伐夫勒安、潘㨗明）
+    for (const m of graph.realMembers) {
+      if (seen.has(m.id)) continue;
+      const isLong = Array.from(m.name.trim()).length >= 6;
+      const hasRare = RARE_HANZI_PATTERN.test(m.name);
+      if (isLong || hasRare) {
+        seen.add(m.id);
+        items.push({
+          member: m,
+          reasonTag: isLong && hasRare
+            ? '文化長名・異體字'
+            : isLong
+              ? '原住民族文化長名'
+              : '家族罕見異體字',
+        });
+      }
+    }
+
+    return items;
+  }, [graph.realMembers]);
 
   const generationRows = useMemo(() => {
     const maxGen = Math.max(4, graph.stats.maxGeneration);
@@ -288,11 +602,9 @@ export function ShowcaseMode({
 
   const isPointerDownRef = useRef(false);
 
-  // 安全校正索引，避免資料變動時越界
-  const safeIndex = slides.length > 0 ? activeIndex % slides.length : 0;
+  const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
   const currentSlide = slides[safeIndex];
 
-  // 監聽 prefers-reduced-motion 變化
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return;
@@ -310,7 +622,6 @@ export function ShowcaseMode({
     return undefined;
   }, []);
 
-  // 監聽分頁可見度變化（切至背景自動暫停）
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleVisibilityChange = () => {
@@ -320,8 +631,10 @@ export function ShowcaseMode({
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  const isPaused =
-    prefersReducedMotion || manualPaused || isHovered || isFocusWithin || isTabHidden;
+  // 餐敘輪播模式開啟時，游標懸停或焦點不中斷宴會背景自動輪播
+  const isPaused = ambientMode
+    ? prefersReducedMotion || manualPaused || isTabHidden
+    : prefersReducedMotion || manualPaused || isHovered || isFocusWithin || isTabHidden;
 
   const pauseReasonKey = prefersReducedMotion
     ? 'reduced-motion'
@@ -329,9 +642,9 @@ export function ShowcaseMode({
       ? 'hidden'
       : manualPaused
         ? 'manual'
-        : isFocusWithin
+        : !ambientMode && isFocusWithin
           ? 'focus'
-          : isHovered
+          : !ambientMode && isHovered
             ? 'hover'
             : 'playing';
 
@@ -346,7 +659,9 @@ export function ShowcaseMode({
             ? '已暫停（焦點操作）'
             : pauseReasonKey === 'hover'
               ? '已暫停（游標懸停）'
-              : '自動輪播中';
+              : ambientMode
+                ? '餐敘輪播中'
+                : '自動輪播中';
 
   const handleNext = useCallback(() => {
     setActiveIndex((prev) => (prev + 1) % slides.length);
@@ -370,20 +685,37 @@ export function ShowcaseMode({
     }
   }, [prefersReducedMotion, isPaused]);
 
+  const handleTogglePortraitSlides = useCallback(() => {
+    setShowPortraitSlides((prev) => {
+      const next = !prev;
+      if (next) {
+        const baseCount = 2 + orderedBranches.length + 2;
+        setActiveIndex(baseCount);
+      }
+      return next;
+    });
+  }, [orderedBranches.length]);
+
+  const handleToggleAmbientMode = useCallback(() => {
+    setAmbientMode((prev) => {
+      const next = !prev;
+      if (next && !prefersReducedMotion) {
+        setManualPaused(false);
+      }
+      return next;
+    });
+  }, [prefersReducedMotion]);
+
   const handleJumpToSection = useCallback(
-    (section: 'welcome' | 'stats' | 'stories') => {
-      if (section === 'welcome') {
-        setActiveIndex(0);
-      } else if (section === 'stats') {
-        setActiveIndex(Math.min(1, slides.length - 1));
-      } else {
-        setActiveIndex(Math.min(2, slides.length - 1));
+    (section: ShowcaseSection) => {
+      const idx = slides.findIndex((s) => s.section === section);
+      if (idx >= 0) {
+        setActiveIndex(idx);
       }
     },
-    [slides.length],
+    [slides],
   );
 
-  // 自動輪播計時器
   useEffect(() => {
     if (isPaused || slides.length <= 1) return;
     const timer = window.setTimeout(() => {
@@ -392,7 +724,6 @@ export function ShowcaseMode({
     return () => window.clearTimeout(timer);
   }, [isPaused, safeIndex, slides.length]);
 
-  // 全域鍵盤快捷鍵：左右方向鍵切換、Space 播放／暫停、Escape 返回族譜
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -412,7 +743,11 @@ export function ShowcaseMode({
         handlePrev();
       } else if (event.key === 'Escape') {
         event.preventDefault();
-        onExitShowcase();
+        if (ambientMode) {
+          setAmbientMode(false);
+        } else {
+          onExitShowcase();
+        }
       } else if (
         (event.key === ' ' || event.code === 'Space') &&
         !isInteractiveElement
@@ -424,7 +759,7 @@ export function ShowcaseMode({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleNext, handlePrev, handleTogglePlayPause, onExitShowcase]);
+  }, [ambientMode, handleNext, handlePrev, handleTogglePlayPause, onExitShowcase]);
 
   const handlePointerDownCapture = useCallback(() => {
     isPointerDownRef.current = true;
@@ -478,16 +813,37 @@ export function ShowcaseMode({
   const activeMemberSpouses = activeMember ? graph.getSpouses(activeMember.id) : [];
   const activeMemberChildren = activeMember ? graph.getChildren(activeMember.id) : [];
 
+  const branchSlide = currentSlide.type === 'branch' ? currentSlide : null;
+  const activeBranchData = branchSlide
+    ? branchPanoramas.get(branchSlide.branchStat.branch) ?? null
+    : null;
+
+  // 計算當前頁面可聚焦至互動族譜的代表成員
+  const focusTargetMember: FamilyMember | null = useMemo(() => {
+    if (currentSlide.type === 'member') return currentSlide.member;
+    if (currentSlide.type === 'branch') {
+      return (
+        branchPanoramas.get(currentSlide.branchStat.branch)?.primaryFocusMember ?? null
+      );
+    }
+    if (currentSlide.type === 'memorial') return deceasedMembers[0] ?? null;
+    if (currentSlide.type === 'cultural') {
+      return culturalHighlights[0]?.member ?? null;
+    }
+    return null;
+  }, [branchPanoramas, culturalHighlights, currentSlide, deceasedMembers]);
+
   const slideProgressRatio =
     slides.length > 0 ? (safeIndex + 1) / slides.length : 1;
 
   return (
     <section
-      className="showcase-root"
+      className={`showcase-root ${ambientMode ? 'is-ambient-mode' : ''}`}
       aria-roledescription="carousel"
       aria-label="潘家家族祖譜聚會動態展演"
       data-showcase-paused={isPaused ? 'true' : 'false'}
       data-pause-reason={pauseReasonKey}
+      data-ambient-mode={ambientMode ? 'true' : 'false'}
       data-slide-type={currentSlide.type}
       data-slide-index={safeIndex}
       onMouseEnter={() => setIsHovered(true)}
@@ -496,6 +852,19 @@ export function ShowcaseMode({
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
     >
+      {/* 餐敘動態氛圍光暈與浮水印背景層（純 GPU transform / opacity） */}
+      <div
+        className={`showcase-ambient ${ambientMode ? 'is-active' : ''}`}
+        aria-hidden="true"
+      >
+        <div className="showcase-ambient__orb showcase-ambient__orb--1" />
+        <div className="showcase-ambient__orb showcase-ambient__orb--2" />
+        <div className="showcase-ambient__orb showcase-ambient__orb--3" />
+        <div className="showcase-ambient__watermark">
+          <FamilyCrestSvg size={420} decorative />
+        </div>
+      </div>
+
       {/* 背景紙紋與四角典藏裝飾框 */}
       <div className="showcase-grain" aria-hidden="true" />
       <HeritageFrameSvg className="showcase-frame-overlay" />
@@ -518,6 +887,7 @@ export function ShowcaseMode({
 
       {/* 主 16:9 展演舞台 */}
       <div className="showcase-stage" aria-live="polite" aria-atomic="true">
+        {/* Slide 0：開場歡迎頁 */}
         {currentSlide.type === 'welcome' && (
           <article
             key="slide-welcome"
@@ -531,7 +901,7 @@ export function ShowcaseMode({
             <p className="showcase-welcome__eyebrow">血脈相承・世代團圓</p>
             <h1 className="showcase-welcome__title rare-han-text">潘家家族祖譜</h1>
             <p className="showcase-welcome__subtitle">
-              跨越世代的家族記憶典藏與聚會動態展演
+              六大支系全景家族記憶典藏與聚會動態展演
             </p>
 
             <div className="showcase-welcome__metrics" aria-label="家族規模摘要">
@@ -562,11 +932,12 @@ export function ShowcaseMode({
             </div>
 
             <p className="showcase-welcome__hint">
-              支援 16:9 投影展示・按左右方向鍵切換頁面，按空白鍵暫停或播放
+              支援 16:9 投影與餐敘輪播・按左右方向鍵切換頁面，按空白鍵暫停或播放
             </p>
           </article>
         )}
 
+        {/* Slide 1：統計總覽看板 */}
         {currentSlide.type === 'stats' && (
           <article
             key="slide-stats"
@@ -605,7 +976,6 @@ export function ShowcaseMode({
             </header>
 
             <div className="showcase-stats__grid">
-              {/* 左欄：六大支系分布 */}
               <section
                 className="showcase-panel"
                 aria-labelledby="showcase-branches-heading"
@@ -652,7 +1022,6 @@ export function ShowcaseMode({
                 </ul>
               </section>
 
-              {/* 右欄：四代分布 */}
               <section
                 className="showcase-panel"
                 aria-labelledby="showcase-generations-heading"
@@ -703,13 +1072,342 @@ export function ShowcaseMode({
           </article>
         )}
 
+        {/* Slides 2..7：六大支系全景（全數 148 位成員依真實親屬脈絡呈現） */}
+        {branchSlide && activeBranchData && (
+          <article
+            key={branchSlide.id}
+            className={`showcase-slide showcase-slide--branch ${
+              branchSlide.branchStat.total >= 40 ? 'is-dense-branch' : ''
+            }`}
+            style={
+              {
+                '--branch-accent': `var(--branch-color-${((branchSlide.branchIndex - 1) % 6) + 1})`,
+              } as CSSProperties
+            }
+            aria-label={`支系全景：${branchSlide.branchStat.branch}`}
+          >
+            <header className="showcase-branch__header">
+              <div className="showcase-branch__title-wrap">
+                <p className="showcase-branch__eyebrow">
+                  <ShowcaseBranchIcon size={18} />
+                  <span className="tabular-nums">
+                    六大支系全景・第 {branchSlide.branchIndex} / {orderedBranches.length} 支系
+                  </span>
+                </p>
+                <h2 className="showcase-branch__title rare-han-text">
+                  {branchSlide.branchStat.branch}
+                </h2>
+              </div>
+
+              <div className="showcase-branch__summary-pills">
+                <span className="showcase-branch__total-pill tabular-nums">
+                  共 <strong>{branchSlide.branchStat.total}</strong> 位成員
+                </span>
+                {[1, 2, 3, 4].map((gen) => {
+                  const count = branchSlide.branchStat.byGeneration[gen] ?? 0;
+                  if (count === 0) return null;
+                  return (
+                    <span
+                      key={gen}
+                      className="showcase-branch__gen-pill tabular-nums"
+                    >
+                      第 {gen} 代 {count} 人
+                    </span>
+                  );
+                })}
+              </div>
+            </header>
+
+            {/* 第 1 代奠基長輩／夫妻區 */}
+            {activeBranchData.founders.length > 0 && (
+              <section
+                className="showcase-branch__founders"
+                aria-label="第一代奠基長輩"
+              >
+                {activeBranchData.founders.map((founder) => (
+                  <div key={founder.unitKey} className="showcase-founder-card">
+                    <div className="showcase-founder-card__badge">
+                      <GenerationBadgeSvg generation={1} size="sm" />
+                      <span className="showcase-founder-card__role">支系奠基長輩</span>
+                    </div>
+                    <div className="showcase-founder-card__couple">
+                      <div className="showcase-person-inline">
+                        {founder.primary.isDeceased && <DeceasedHaloIcon size={16} />}
+                        <span className="showcase-founder-card__name rare-han-text">
+                          {founder.primary.name}
+                        </span>
+                        {founder.primary.altName.trim() && (
+                          <span className="showcase-person-alt bilingual-alt-name">
+                            {founder.primary.altName.trim()}
+                          </span>
+                        )}
+                      </div>
+
+                      {founder.spouses.map((sp) => (
+                        <div key={sp.id} className="showcase-person-inline">
+                          <span className="showcase-couple-join" aria-hidden="true">
+                            ×
+                          </span>
+                          {sp.isDeceased && <DeceasedHaloIcon size={16} />}
+                          <span className="showcase-founder-card__name rare-han-text">
+                            {sp.name}
+                          </span>
+                          {sp.altName.trim() && (
+                            <span className="showcase-person-alt bilingual-alt-name">
+                              {sp.altName.trim()}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {/* 第 2 代家庭單元網格（含配偶、第 3 代子女與第 4 代孫輩） */}
+            <div className="showcase-branch__units">
+              {activeBranchData.gen2Units.map((unit) => (
+                <section
+                  key={unit.unitKey}
+                  className="showcase-unit-card"
+                  aria-label={`${unit.primary.name} 家庭脈絡`}
+                >
+                  <header className="showcase-unit-card__head">
+                    <div className="showcase-unit-card__couple">
+                      <GenerationBadgeSvg
+                        generation={unit.primary.generation}
+                        size="sm"
+                        showLabel={false}
+                      />
+                      <span className="showcase-unit-card__primary rare-han-sans">
+                        {unit.primary.isDeceased && <DeceasedHaloIcon size={14} />}
+                        <span>{unit.primary.name}</span>
+                      </span>
+                      {unit.primary.altName.trim() && (
+                        <span className="showcase-person-alt bilingual-alt-name">
+                          {unit.primary.altName.trim()}
+                        </span>
+                      )}
+
+                      {unit.spouses.map((sp) => (
+                        <span key={sp.id} className="showcase-unit-card__spouse rare-han-sans">
+                          <span className="showcase-couple-join" aria-hidden="true">
+                            ×
+                          </span>
+                          {sp.isDeceased && <DeceasedHaloIcon size={14} />}
+                          <span>{sp.name}</span>
+                          {sp.altName.trim() && (
+                            <span className="showcase-person-alt bilingual-alt-name">
+                              {sp.altName.trim()}
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                    {unit.gen3Lineages.length > 0 && (
+                      <span className="showcase-unit-card__count tabular-nums">
+                        {unit.gen3Lineages.length} 房
+                      </span>
+                    )}
+                  </header>
+
+                  {unit.gen3Lineages.length > 0 && (
+                    <ul className="showcase-gen3-list">
+                      {unit.gen3Lineages.map((g3) => (
+                        <li key={g3.member.id} className="showcase-gen3-item">
+                          <div className="showcase-gen3-item__person">
+                            <span className="showcase-gen-dot showcase-gen-dot--3" aria-hidden="true" />
+                            <span className="showcase-gen3-item__name rare-han-sans">
+                              {g3.member.isDeceased && <DeceasedHaloIcon size={13} />}
+                              <span>{g3.member.name}</span>
+                            </span>
+                            {g3.member.altName.trim() && (
+                              <span className="showcase-person-alt bilingual-alt-name">
+                                {g3.member.altName.trim()}
+                              </span>
+                            )}
+                            {g3.spouses.map((sp) => (
+                              <span key={sp.id} className="showcase-gen3-item__spouse rare-han-sans">
+                                × {sp.isDeceased && <DeceasedHaloIcon size={13} />}
+                                {sp.name}
+                              </span>
+                            ))}
+                          </div>
+
+                          {g3.gen4Children.length > 0 && (
+                            <div className="showcase-gen4-chips">
+                              {g3.gen4Children.map((g4) => (
+                                <span
+                                  key={g4.member.id}
+                                  className="showcase-gen4-chip rare-han-sans"
+                                >
+                                  <span
+                                    className="showcase-gen-dot showcase-gen-dot--4"
+                                    aria-hidden="true"
+                                  />
+                                  {g4.member.isDeceased && <DeceasedHaloIcon size={12} />}
+                                  <span>{g4.member.name}</span>
+                                  {g4.spouses.map((sp) => (
+                                    <span key={sp.id} className="showcase-gen4-chip__spouse">
+                                      × {sp.name}
+                                    </span>
+                                  ))}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+
+              {activeBranchData.unlinkedMembers.length > 0 && (
+                <section className="showcase-unit-card" aria-label="其他支系成員">
+                  <header className="showcase-unit-card__head">
+                    <span className="showcase-unit-card__primary">支系成員</span>
+                  </header>
+                  <div className="showcase-gen4-chips">
+                    {activeBranchData.unlinkedMembers.map((m) => (
+                      <span key={m.id} className="showcase-gen4-chip rare-han-sans">
+                        {m.isDeceased && <DeceasedHaloIcon size={12} />}
+                        <span>{m.name}</span>
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          </article>
+        )}
+
+        {/* Slide 8：永遠懷念・已歿長輩追思牆 */}
+        {currentSlide.type === 'memorial' && (
+          <article
+            key="slide-memorial"
+            className="showcase-slide showcase-slide--memorial"
+            aria-label="永遠懷念已歿長輩追思牆"
+          >
+            <header className="showcase-wall__header">
+              <div className="showcase-wall__heading">
+                <p className="showcase-wall__eyebrow">
+                  <DeceasedHaloIcon size={18} />
+                  <span>慎終追遠・飲水思源</span>
+                </p>
+                <h2 className="showcase-wall__title rare-han-text">
+                  永遠懷念・已歿長輩追思牆
+                </h2>
+              </div>
+              <div className="showcase-wall__stat tabular-nums">
+                共 <strong>{deceasedMembers.length}</strong> 位已歿先人長輩
+              </div>
+            </header>
+
+            <div className="showcase-memorial-grid">
+              {deceasedMembers.map((member) => {
+                const cleanBio = sanitizeShowcaseText(member.bio);
+                const cleanNote = sanitizeShowcaseText(member.note);
+                return (
+                  <article key={member.id} className="showcase-memorial-card">
+                    <div className="showcase-memorial-card__top">
+                      <GenerationBadgeSvg generation={member.generation} size="sm" />
+                      <DeceasedHaloIcon showLabel label="永遠懷念" />
+                    </div>
+
+                    <h3 className="showcase-memorial-card__name rare-han-text">
+                      {member.name}
+                    </h3>
+
+                    {member.altName.trim() && (
+                      <p className="showcase-memorial-card__alt bilingual-alt-name">
+                        {member.altName.trim()}
+                      </p>
+                    )}
+
+                    <div className="showcase-memorial-card__meta">
+                      <span className="rare-han-sans">{member.branch}</span>
+                      {member.birthYear.trim() && (
+                        <span className="tabular-nums">
+                          西元 {member.birthYear.trim()} 年生
+                        </span>
+                      )}
+                    </div>
+
+                    {(cleanBio || cleanNote) && (
+                      <p className="showcase-memorial-card__bio rare-han-sans">
+                        {cleanBio || cleanNote}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </article>
+        )}
+
+        {/* Slide 9：族語原名與文化印記牆 */}
+        {currentSlide.type === 'cultural' && (
+          <article
+            key="slide-cultural"
+            className="showcase-slide showcase-slide--cultural"
+            aria-label="族語原名與文化印記"
+          >
+            <header className="showcase-wall__header">
+              <div className="showcase-wall__heading">
+                <p className="showcase-wall__eyebrow">
+                  <ShowcaseCulturalIcon size={18} />
+                  <span>雙語名脈・文化根源</span>
+                </p>
+                <h2 className="showcase-wall__title rare-han-text">
+                  族語原名與文化印記
+                </h2>
+              </div>
+              <div className="showcase-wall__stat tabular-nums">
+                收錄 <strong>{graph.stats.altNameCount}</strong> 位族語原名與文化長名／異體字印記
+              </div>
+            </header>
+
+            <div className="showcase-cultural-grid">
+              {culturalHighlights.map(({ member, reasonTag }) => (
+                <article key={member.id} className="showcase-cultural-card">
+                  <div className="showcase-cultural-card__top">
+                    <GenerationBadgeSvg generation={member.generation} size="sm" />
+                    <span className="showcase-cultural-card__tag">{reasonTag}</span>
+                  </div>
+
+                  <h3 className="showcase-cultural-card__name rare-han-text">
+                    {member.isDeceased && <DeceasedHaloIcon size={16} />}
+                    <span>{member.name}</span>
+                  </h3>
+
+                  {member.altName.trim() && (
+                    <p className="showcase-cultural-card__alt bilingual-alt-name">
+                      <span className="showcase-cultural-card__alt-label">族語／原名</span>
+                      <span>{member.altName.trim()}</span>
+                    </p>
+                  )}
+
+                  <div className="showcase-cultural-card__meta">
+                    <span className="rare-han-sans">{member.branch}</span>
+                    <span className="showcase-cultural-card__id tabular-nums">
+                      {member.id}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </article>
+        )}
+
+        {/* 選配（預設關閉）：人像特寫輪播頁 */}
         {memberSlide && activeMember && (
           <article
             key={memberSlide.id}
             className="showcase-slide showcase-slide--member"
             aria-label={`世代故事：${activeMember.name}`}
           >
-            {/* 左側：肖像與 Ken Burns 動態框 */}
             <div className="showcase-member__media">
               <div className="showcase-portrait-frame">
                 {activeMemberPhotoUrl ? (
@@ -747,7 +1445,6 @@ export function ShowcaseMode({
               </div>
             </div>
 
-            {/* 右側：成員故事、雙語姓名與親屬脈絡 */}
             <div className="showcase-member__story">
               <p className="showcase-member__chapter">{memberSlide.generationTitle}</p>
 
@@ -831,122 +1528,229 @@ export function ShowcaseMode({
         )}
       </div>
 
-      {/* 底部懸浮展演控制列（所有按鈕 >= 44×44px，間距 >= 8px，純 SVG 圖示） */}
-      <nav className="showcase-controls" aria-label="動態展演控制列">
-        {/* 區段快速跳轉膠囊 */}
-        <div className="showcase-controls__group showcase-controls__tabs" role="group" aria-label="展演章節跳轉">
-          <button
-            type="button"
-            className={`showcase-pill-btn ${
-              currentSlide.section === 'welcome' ? 'is-active' : ''
-            }`}
-            aria-pressed={currentSlide.section === 'welcome'}
-            onClick={() => handleJumpToSection('welcome')}
-          >
-            開場
-          </button>
-          <button
-            type="button"
-            className={`showcase-pill-btn ${
-              currentSlide.section === 'stats' ? 'is-active' : ''
-            }`}
-            aria-pressed={currentSlide.section === 'stats'}
-            onClick={() => handleJumpToSection('stats')}
-          >
-            統計總覽
-          </button>
-          <button
-            type="button"
-            className={`showcase-pill-btn ${
-              currentSlide.section === 'stories' ? 'is-active' : ''
-            }`}
-            aria-pressed={currentSlide.section === 'stories'}
-            onClick={() => handleJumpToSection('stories')}
-          >
-            世代故事
-          </button>
-        </div>
-
-        {/* 播放控制與頁碼 */}
-        <div className="showcase-controls__group showcase-controls__playback">
-          <button
-            type="button"
-            className="showcase-icon-btn"
-            onClick={handlePrev}
-            aria-label="上一頁"
-          >
-            <ShowcasePrevIcon />
-          </button>
-
-          <button
-            type="button"
-            className="showcase-icon-btn showcase-icon-btn--primary"
-            onClick={handleTogglePlayPause}
-            aria-label={isPaused ? '播放自動輪播' : '暫停自動輪播'}
-            aria-pressed={isPaused}
-          >
-            {isPaused ? <ShowcasePlayIcon /> : <ShowcasePauseIcon />}
-            <span className="showcase-btn-label">{isPaused ? '播放' : '暫停'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="showcase-icon-btn"
-            onClick={handleNext}
-            aria-label="下一頁"
-          >
-            <ShowcaseNextIcon />
-          </button>
-
-          <div className="showcase-counter" aria-live="off">
+      {/* 底部懸浮展演控制列（餐敘模式下自動收斂為角落精簡膠囊） */}
+      <nav
+        className={`showcase-controls ${ambientMode ? 'is-ambient-minimal' : ''}`}
+        aria-label="動態展演控制列"
+      >
+        {ambientMode ? (
+          <div className="showcase-controls__group showcase-controls__ambient-bar">
             <span className="showcase-counter__num tabular-nums">
               {safeIndex + 1} / {slides.length}
             </span>
-            <span className="showcase-counter__status">{pauseStatusLabel}</span>
-          </div>
-        </div>
 
-        {/* 動作列：主題切換、定位成員、返回族譜 */}
-        <div className="showcase-controls__group showcase-controls__actions">
-          <button
-            type="button"
-            className="showcase-icon-btn"
-            onClick={onToggleTheme}
-            aria-pressed={theme === 'projection'}
-            aria-label={
-              theme === 'paper'
-                ? '切換至聚會投影模式（深色高對比）'
-                : '切換至日常紙本手札模式'
-            }
-          >
-            <ShowcaseThemeIcon isProjection={theme === 'projection'} />
-            <span className="showcase-btn-label">
-              {theme === 'paper' ? '聚會投影' : '日常紙本'}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="showcase-icon-btn showcase-icon-btn--primary"
+              onClick={handleTogglePlayPause}
+              aria-label={isPaused ? '播放餐敘輪播' : '暫停餐敘輪播'}
+              aria-pressed={isPaused}
+            >
+              {isPaused ? <ShowcasePlayIcon /> : <ShowcasePauseIcon />}
+              <span className="showcase-btn-label">{isPaused ? '播放' : '暫停'}</span>
+            </button>
 
-          {activeMember && (
             <button
               type="button"
               className="showcase-icon-btn showcase-icon-btn--accent"
-              onClick={() => onFocusMemberInTree(activeMember.id)}
-              aria-label={`在族譜中聚焦 ${activeMember.name}`}
+              onClick={handleToggleAmbientMode}
+              aria-pressed={true}
+              aria-label="結束餐敘輪播模式"
             >
-              <ShowcaseFocusTreeIcon />
-              <span className="showcase-btn-label">在族譜中聚焦此成員</span>
+              <ShowcaseAmbientIcon />
+              <span className="showcase-btn-label">結束餐敘模式</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            className="showcase-icon-btn"
-            onClick={onExitShowcase}
-            aria-label="返回互動族譜"
-          >
-            <ShowcaseExitIcon />
-            <span className="showcase-btn-label">返回互動族譜</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              className="showcase-icon-btn"
+              onClick={onExitShowcase}
+              aria-label="返回互動族譜"
+            >
+              <ShowcaseExitIcon />
+              <span className="showcase-btn-label">返回互動族譜</span>
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* 區段快速跳轉膠囊 */}
+            <div
+              className="showcase-controls__group showcase-controls__tabs"
+              role="group"
+              aria-label="展演章節跳轉"
+            >
+              <button
+                type="button"
+                className={`showcase-pill-btn ${
+                  currentSlide.section === 'welcome' ? 'is-active' : ''
+                }`}
+                aria-pressed={currentSlide.section === 'welcome'}
+                onClick={() => handleJumpToSection('welcome')}
+              >
+                開場
+              </button>
+              <button
+                type="button"
+                className={`showcase-pill-btn ${
+                  currentSlide.section === 'stats' ? 'is-active' : ''
+                }`}
+                aria-pressed={currentSlide.section === 'stats'}
+                onClick={() => handleJumpToSection('stats')}
+              >
+                統計總覽
+              </button>
+              <button
+                type="button"
+                className={`showcase-pill-btn ${
+                  currentSlide.section === 'branches' ? 'is-active' : ''
+                }`}
+                aria-pressed={currentSlide.section === 'branches'}
+                onClick={() => handleJumpToSection('branches')}
+              >
+                六大支系
+              </button>
+              <button
+                type="button"
+                className={`showcase-pill-btn ${
+                  currentSlide.section === 'memorial' ? 'is-active' : ''
+                }`}
+                aria-pressed={currentSlide.section === 'memorial'}
+                onClick={() => handleJumpToSection('memorial')}
+              >
+                追思牆
+              </button>
+              <button
+                type="button"
+                className={`showcase-pill-btn ${
+                  currentSlide.section === 'cultural' ? 'is-active' : ''
+                }`}
+                aria-pressed={currentSlide.section === 'cultural'}
+                onClick={() => handleJumpToSection('cultural')}
+              >
+                文化印記
+              </button>
+              {showPortraitSlides && (
+                <button
+                  type="button"
+                  className={`showcase-pill-btn ${
+                    currentSlide.section === 'stories' ? 'is-active' : ''
+                  }`}
+                  aria-pressed={currentSlide.section === 'stories'}
+                  onClick={() => handleJumpToSection('stories')}
+                >
+                  世代故事
+                </button>
+              )}
+            </div>
+
+            {/* 播放控制與頁碼 */}
+            <div className="showcase-controls__group showcase-controls__playback">
+              <button
+                type="button"
+                className="showcase-icon-btn"
+                onClick={handlePrev}
+                aria-label="上一頁"
+              >
+                <ShowcasePrevIcon />
+              </button>
+
+              <button
+                type="button"
+                className="showcase-icon-btn showcase-icon-btn--primary"
+                onClick={handleTogglePlayPause}
+                aria-label={isPaused ? '播放自動輪播' : '暫停自動輪播'}
+                aria-pressed={isPaused}
+              >
+                {isPaused ? <ShowcasePlayIcon /> : <ShowcasePauseIcon />}
+                <span className="showcase-btn-label">{isPaused ? '播放' : '暫停'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="showcase-icon-btn"
+                onClick={handleNext}
+                aria-label="下一頁"
+              >
+                <ShowcaseNextIcon />
+              </button>
+
+              <div className="showcase-counter" aria-live="off">
+                <span className="showcase-counter__num tabular-nums">
+                  {safeIndex + 1} / {slides.length}
+                </span>
+                <span className="showcase-counter__status">{pauseStatusLabel}</span>
+              </div>
+            </div>
+
+            {/* 動作列：人像特寫切換、餐敘輪播、主題切換、定位成員、返回族譜 */}
+            <div className="showcase-controls__group showcase-controls__actions">
+              <button
+                type="button"
+                className={`showcase-icon-btn ${showPortraitSlides ? 'is-toggled' : ''}`}
+                onClick={handleTogglePortraitSlides}
+                aria-pressed={showPortraitSlides}
+                aria-label={
+                  showPortraitSlides
+                    ? '關閉人像特寫輪播（目前已開啟）'
+                    : '開啟人像特寫輪播（目前已關閉）'
+                }
+              >
+                <ShowcasePortraitToggleIcon />
+                <span className="showcase-btn-label">人像特寫</span>
+              </button>
+
+              <button
+                type="button"
+                className={`showcase-icon-btn ${ambientMode ? 'is-toggled' : ''}`}
+                onClick={handleToggleAmbientMode}
+                aria-pressed={ambientMode}
+                aria-label="開啟餐敘輪播背景模式"
+              >
+                <ShowcaseAmbientIcon />
+                <span className="showcase-btn-label">餐敘輪播</span>
+              </button>
+
+              {focusTargetMember && (
+                <button
+                  type="button"
+                  className="showcase-icon-btn showcase-icon-btn--accent"
+                  onClick={() => onFocusMemberInTree(focusTargetMember.id)}
+                  aria-label={`在族譜中聚焦 ${focusTargetMember.name}`}
+                >
+                  <ShowcaseFocusTreeIcon />
+                  <span className="showcase-btn-label">在族譜中聚焦此成員</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="showcase-icon-btn"
+                onClick={onExitShowcase}
+                aria-label="返回互動族譜"
+              >
+                <ShowcaseExitIcon />
+                <span className="showcase-btn-label">返回互動族譜</span>
+              </button>
+
+              <button
+                type="button"
+                className="showcase-icon-btn"
+                onClick={onToggleTheme}
+                aria-pressed={theme === 'projection'}
+                aria-label={
+                  theme === 'paper'
+                    ? '切換至聚會投影模式（深色高對比）'
+                    : '切換至日常紙本手札模式'
+                }
+              >
+                <ShowcaseThemeIcon isProjection={theme === 'projection'} />
+                <span className="showcase-btn-label">
+                  {theme === 'paper' ? '聚會投影' : '日常紙本'}
+                </span>
+              </button>
+            </div>
+          </>
+        )}
       </nav>
     </section>
   );

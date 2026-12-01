@@ -283,12 +283,160 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       }
     }
 
-    // 3. Showcase Mode check for long names & rare hanzi slides
+    // 3. Showcase Mode (Plan A) check: default flow (branches, memorial, cultural) + optional portrait slides
     await page.getByRole('button', { name: '關閉成員詳情面板' }).click();
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
-    await expect(page.locator('.showcase-root')).toBeVisible();
+    const showcase = page.locator('.showcase-root');
+    await expect(showcase).toBeVisible();
 
-    await page.locator('.showcase-pill-btn', { hasText: '世代故事' }).click();
+    // 3a. Default flow has NO member portrait close-up slides (人像特寫 aria-pressed="false")
+    const portraitToggleBtn = page.locator('.showcase-controls button', { hasText: '人像特寫' });
+    await expect(portraitToggleBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.showcase-pill-btn', { hasText: '世代故事' })).toHaveCount(0);
+
+    // 3b. Click through 六大支系 (6 branches) & verify zero text clipping
+    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
+    const expectedBranches = [
+      '潘進財支系',
+      '潘春花支系',
+      '黃榮造陳美女支系',
+      '潘春桃支系',
+      '潘春菊支系',
+      '潘春蓮支系',
+    ];
+    const seenBranches: string[] = [];
+    const seenShowcaseAllText: string[] = [];
+
+    for (let i = 0; i < expectedBranches.length; i += 1) {
+      await expect(showcase).toHaveAttribute('data-slide-type', 'branch');
+      const branchAudit = await page.evaluate(() => {
+        const titleEl = document.querySelector<HTMLElement>('.showcase-branch__title');
+        const textSelectors = [
+          '.showcase-branch__title',
+          '.showcase-founder-card__name',
+          '.showcase-unit-card__primary',
+          '.showcase-gen3-item__name',
+          '.showcase-gen4-chip',
+          '.showcase-person-alt',
+        ];
+        const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
+        for (const sel of textSelectors) {
+          for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+            if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+              clipped.push({
+                text: el.textContent?.trim() ?? '',
+                scrollW: el.scrollWidth,
+                clientW: el.clientWidth,
+              });
+            }
+          }
+        }
+        return {
+          title: titleEl?.textContent?.trim() ?? '',
+          fullText: document.querySelector('.showcase-slide--branch')?.textContent ?? '',
+          clipped,
+        };
+      });
+      seenBranches.push(branchAudit.title);
+      seenShowcaseAllText.push(branchAudit.fullText);
+      expect(
+        branchAudit.clipped,
+        `Branch slide ${branchAudit.title} has clipped text: ${JSON.stringify(branchAudit.clipped)}`,
+      ).toEqual([]);
+      await page.getByRole('button', { name: '下一頁' }).click();
+    }
+    expect(seenBranches).toEqual(expectedBranches);
+
+    // 3c. Next slide is 追思牆 (memorial, 13 deceased members)
+    await expect(showcase).toHaveAttribute('data-slide-type', 'memorial');
+    const memorialAudit = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('.showcase-memorial-card'));
+      const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
+      for (const sel of [
+        '.showcase-memorial-card__name',
+        '.showcase-memorial-card__alt',
+        '.showcase-memorial-card__bio',
+      ]) {
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+            clipped.push({
+              text: el.textContent?.trim() ?? '',
+              scrollW: el.scrollWidth,
+              clientW: el.clientWidth,
+            });
+          }
+        }
+      }
+      return {
+        cardCount: cards.length,
+        fullText: document.querySelector('.showcase-slide--memorial')?.textContent ?? '',
+        clipped,
+      };
+    });
+    expect(memorialAudit.cardCount).toBe(13);
+    expect(
+      memorialAudit.clipped,
+      `Memorial slide has clipped text: ${JSON.stringify(memorialAudit.clipped)}`,
+    ).toEqual([]);
+    seenShowcaseAllText.push(memorialAudit.fullText);
+
+    // 3d. Next slide is 文化印記 (cultural: 9 bilingual altName + long/rare-Hanzi names)
+    await page.getByRole('button', { name: '下一頁' }).click();
+    await expect(showcase).toHaveAttribute('data-slide-type', 'cultural');
+    const culturalAudit = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('.showcase-cultural-card'));
+      const altCount = document.querySelectorAll('.showcase-cultural-card__alt').length;
+      const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
+      for (const sel of ['.showcase-cultural-card__name', '.showcase-cultural-card__alt']) {
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+            clipped.push({
+              text: el.textContent?.trim() ?? '',
+              scrollW: el.scrollWidth,
+              clientW: el.clientWidth,
+            });
+          }
+        }
+      }
+      return {
+        cardCount: cards.length,
+        altCount,
+        fullText: document.querySelector('.showcase-slide--cultural')?.textContent ?? '',
+        clipped,
+      };
+    });
+    expect(culturalAudit.altCount).toBe(9);
+    expect(culturalAudit.cardCount).toBeGreaterThanOrEqual(9);
+    expect(
+      culturalAudit.clipped,
+      `Cultural slide has clipped text: ${JSON.stringify(culturalAudit.clipped)}`,
+    ).toEqual([]);
+    seenShowcaseAllText.push(culturalAudit.fullText);
+
+    const combinedShowcaseText = seenShowcaseAllText.join('\n');
+    for (const targetName of [
+      '佬祖.魯魯安.達拉拔丹',
+      '朴給荲安·伐夫勒安',
+      '涂憲政',
+      'Lavakau pakedavai',
+      '王明賢',
+      'Paqerilas vencilj',
+      '潘㨗明',
+    ]) {
+      expect(
+        culturalAudit.fullText,
+        `Cultural slide missing ${targetName}`,
+      ).toContain(targetName);
+      expect(combinedShowcaseText).toContain(targetName);
+    }
+
+    // 3e. Toggle 人像特寫 ON -> verify member slides render cleanly with zero clipping
+    await portraitToggleBtn.click();
+    await expect(portraitToggleBtn).toHaveAttribute('aria-pressed', 'true');
+    const storyPill = page.locator('.showcase-pill-btn', { hasText: '世代故事' });
+    await expect(storyPill).toBeVisible();
+    await storyPill.click();
+
     const seenShowcaseNames = new Set<string>();
     for (let step = 0; step < 16; step += 1) {
       const slideCheck = await page.evaluate(() => {
@@ -359,7 +507,7 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       path: resolve(SCREENSHOT_DIR, 'tree-projection-1920x1080.png'),
     });
 
-    // 3. Showcase - Projection 1920x1080 (Welcome + Story)
+    // 3. Showcase - Projection 1920x1080 (Welcome + Branch Panorama + Ambient Mode + Optional Story)
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
     await expect(page.locator('.showcase-root')).toBeVisible();
     await page.waitForTimeout(300);
@@ -375,8 +523,29 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       path: resolve(SCREENSHOT_DIR, 'showcase-projection-1920x1080.png'),
     });
 
-    // Switch to Generation Story slide
-    await page.locator('.showcase-pill-btn', { hasText: '世代故事' }).click();
+    // Switch to Branch Panorama slide (潘進財支系)
+    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
+    await expect(page.locator('.showcase-slide--branch')).toBeVisible();
+    await page.waitForTimeout(300);
+    await assertNoHorizontalPageOverflow(page, '1920x1080 showcase branch projection');
+    await page.screenshot({
+      path: resolve(SCREENSHOT_DIR, 'showcase-branch-1920x1080.png'),
+    });
+
+    // Toggle Ambient Mode (餐敘輪播) ON -> verify minimal corner pill & zero overflow
+    await page.locator('.showcase-controls button', { hasText: '餐敘輪播' }).click();
+    await expect(page.locator('.showcase-root')).toHaveAttribute('data-ambient-mode', 'true');
+    await expect(page.locator('.showcase-controls__ambient-bar')).toBeVisible();
+    await page.waitForTimeout(300);
+    await assertNoHorizontalPageOverflow(page, '1920x1080 showcase ambient projection');
+    await page.screenshot({
+      path: resolve(SCREENSHOT_DIR, 'showcase-ambient-1920x1080.png'),
+    });
+    await page.getByRole('button', { name: '結束餐敘輪播模式' }).click();
+    await expect(page.locator('.showcase-root')).toHaveAttribute('data-ambient-mode', 'false');
+
+    // Toggle 人像特寫 ON and verify Generation Story slide
+    await page.locator('.showcase-controls button', { hasText: '人像特寫' }).click();
     await expect(page.locator('.showcase-slide--member')).toBeVisible();
     await page.waitForTimeout(300);
     await assertNoHorizontalPageOverflow(page, '1920x1080 showcase story projection');
@@ -433,11 +602,15 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await setTheme(page, 'projection');
     await assertNoHorizontalPageOverflow(page, '390x844 tree projection');
 
-    // 5. Showcase - Mobile 390x844
+    // 5. Showcase - Mobile 390x844 (Welcome + Branch Panorama)
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
     await expect(page.locator('.showcase-root')).toBeVisible();
     await page.waitForTimeout(300);
-    await assertNoHorizontalPageOverflow(page, '390x844 showcase projection');
+    await assertNoHorizontalPageOverflow(page, '390x844 showcase welcome projection');
+    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
+    await expect(page.locator('.showcase-slide--branch')).toBeVisible();
+    await page.waitForTimeout(300);
+    await assertNoHorizontalPageOverflow(page, '390x844 showcase branch projection');
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-mobile-390x844.png'),
     });
@@ -534,6 +707,20 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await expect(showcase).toHaveAttribute('data-showcase-paused', 'true');
     await expect(showcase).toHaveAttribute('data-pause-reason', 'reduced-motion');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // 3d. Ambient mode (餐敘輪播) MUST NOT pause on hover
+    await page.locator('.showcase-controls button', { hasText: '餐敘輪播' }).click();
+    await expect(showcase).toHaveAttribute('data-ambient-mode', 'true');
+    await showcase.hover({ position: { x: 400, y: 300 } });
+    await expect(showcase).toHaveAttribute('data-showcase-paused', 'false');
+    await expect(showcase).toHaveAttribute('data-pause-reason', 'playing');
+    await assertButtonsMeetTouchTarget(
+      page,
+      '.showcase-controls button',
+      'Desktop Showcase Ambient Controls',
+    );
+    await page.getByRole('button', { name: '結束餐敘輪播模式' }).click();
+    await expect(showcase).toHaveAttribute('data-ambient-mode', 'false');
 
     // 4. Admin touch targets (Desktop & Mobile)
     await page.getByRole('button', { name: '返回互動族譜' }).click();

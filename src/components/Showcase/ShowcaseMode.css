@@ -1,5 +1,5 @@
 /**
- * 潘家家族祖譜 — 16:9 聚會動態展演樣式
+ * 潘家家族祖譜 — 16:9 聚會動態展演樣式（Plan A：六大支系全景＋追思牆＋文化印記＋餐敘輪播）
  * 嚴格遵守：
  * 1. 零硬編碼色碼（100% 引用 src/styles/tokens.css 語意變數）。
  * 2. 僅對 transform 與 opacity 執行動畫，嚴格尊重 prefers-reduced-motion。
@@ -14,8 +14,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(var(--space-5) + var(--safe-top)) var(--space-8)
-    calc(var(--space-5) + var(--safe-bottom));
+  padding: calc(var(--space-4) + var(--safe-top)) var(--space-8)
+    calc(var(--space-4) + var(--safe-bottom));
   background:
     var(--showcase-bg-radial-1),
     var(--showcase-bg-radial-2),
@@ -32,6 +32,114 @@
   z-index: 0;
   background-image: var(--paper-grain-url);
   opacity: var(--paper-grain-opacity);
+}
+
+/* ==========================================================================
+   餐敘動態氛圍光暈與家徽浮水印背景層（純 GPU transform / opacity）
+   ========================================================================== */
+.showcase-ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.showcase-ambient__orb {
+  position: absolute;
+  border-radius: var(--radius-pill);
+  opacity: var(--ambient-orb-opacity);
+  will-change: transform, opacity;
+  transition: opacity var(--duration-slow) var(--ease-standard);
+}
+
+.showcase-ambient.is-active .showcase-ambient__orb {
+  opacity: var(--ambient-orb-opacity-active);
+}
+
+.showcase-ambient__orb--1 {
+  top: -14%;
+  left: -8%;
+  width: 48vw;
+  height: 48vw;
+  max-width: 720px;
+  max-height: 720px;
+  background: var(--ambient-orb-1);
+  animation: showcase-orb-drift-1 22s ease-in-out infinite alternate;
+}
+
+.showcase-ambient__orb--2 {
+  right: -10%;
+  bottom: -16%;
+  width: 52vw;
+  height: 52vw;
+  max-width: 780px;
+  max-height: 780px;
+  background: var(--ambient-orb-2);
+  animation: showcase-orb-drift-2 26s ease-in-out infinite alternate;
+}
+
+.showcase-ambient__orb--3 {
+  top: 28%;
+  left: 34%;
+  width: 38vw;
+  height: 38vw;
+  max-width: 580px;
+  max-height: 580px;
+  background: var(--ambient-orb-3);
+  animation: showcase-orb-drift-3 30s ease-in-out infinite alternate;
+}
+
+.showcase-ambient__watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: var(--ambient-watermark-opacity);
+  transform: scale(1);
+  transition: opacity var(--duration-slow) var(--ease-standard);
+}
+
+.showcase-ambient.is-active .showcase-ambient__watermark {
+  opacity: var(--ambient-watermark-opacity-active);
+  animation: showcase-watermark-breathe 18s ease-in-out infinite alternate;
+}
+
+@keyframes showcase-orb-drift-1 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6vw, 4vh, 0) scale(1.1);
+  }
+}
+
+@keyframes showcase-orb-drift-2 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-5vw, -4vh, 0) scale(1.08);
+  }
+}
+
+@keyframes showcase-orb-drift-3 {
+  from {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  to {
+    transform: translate3d(-3vw, 3vh, 0) scale(1.06);
+  }
+}
+
+@keyframes showcase-watermark-breathe {
+  from {
+    transform: scale(0.98) rotate(0deg);
+  }
+  to {
+    transform: scale(1.04) rotate(2deg);
+  }
 }
 
 /* ==========================================================================
@@ -109,12 +217,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--deceased-border);
   background-color: var(--deceased-bg);
   color: var(--deceased-fg);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -172,7 +280,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-4) var(--space-4);
   min-width: 0;
 }
 
@@ -446,7 +554,513 @@
 }
 
 /* --------------------------------------------------------------------------
-   Slides 2..N：世代故事成員展演頁
+   Slides 2..7：六大支系全景（全數 148 位成員真實世系呈現）
+   -------------------------------------------------------------------------- */
+.showcase-slide--branch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.showcase-branch__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--branch-accent, var(--ornament-primary));
+}
+
+.showcase-branch__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.showcase-branch__eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ornament-primary);
+}
+
+.showcase-branch__title {
+  margin: 0;
+  font-size: var(--showcase-title-size);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.showcase-branch__summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.showcase-branch__total-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--branch-accent, var(--ornament-primary));
+  background-color: var(--showcase-surface);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.showcase-branch__total-pill strong {
+  font-size: var(--text-lg);
+  color: var(--stat-number);
+}
+
+.showcase-branch__gen-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--stat-surface-alt);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* 第 1 代奠基長輩卡 */
+.showcase-branch__founders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.showcase-founder-card {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--gen-1-border);
+  background-color: var(--gen-1-bg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.showcase-founder-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.showcase-founder-card__role {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--gen-1-fg);
+}
+
+.showcase-founder-card__couple {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.showcase-person-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.showcase-founder-card__name {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.showcase-couple-join {
+  font-weight: 700;
+  color: var(--ornament-primary);
+}
+
+.showcase-person-alt {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ornament-secondary);
+}
+
+/* 第 2 代家庭單元多欄網格 */
+.showcase-branch__units {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.showcase-slide--branch.is-dense-branch .showcase-branch__units {
+  grid-template-columns: repeat(auto-fit, minmax(272px, 1fr));
+  gap: var(--space-2);
+}
+
+.showcase-unit-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--branch-card-border);
+  background-color: var(--branch-card-bg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.showcase-unit-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.showcase-unit-card__couple {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.showcase-unit-card__primary,
+.showcase-unit-card__spouse {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.showcase-unit-card__spouse {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.showcase-unit-card__count {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--stat-surface-alt);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.showcase-gen3-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.showcase-gen3-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.showcase-gen3-item__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.showcase-gen3-item__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.showcase-gen3-item__spouse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.showcase-gen-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.showcase-gen-dot--3 {
+  background-color: var(--gen-3-border);
+}
+
+.showcase-gen-dot--4 {
+  background-color: var(--gen-4-border);
+}
+
+.showcase-gen4-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+  padding-left: var(--space-4);
+}
+
+.showcase-gen4-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gen-4-border);
+  background-color: var(--gen-4-bg);
+  color: var(--gen-4-fg);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.showcase-gen4-chip__spouse {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+   Slides 8 & 9：追思牆與文化印記牆共用表頭與格狀牆面
+   -------------------------------------------------------------------------- */
+.showcase-slide--memorial,
+.showcase-slide--cultural {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.showcase-wall__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.showcase-wall__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.showcase-wall__eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ornament-primary);
+}
+
+.showcase-wall__title {
+  margin: 0;
+  font-size: var(--showcase-title-size);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.showcase-wall__stat {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--stat-border);
+  background-color: var(--stat-surface);
+  color: var(--stat-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.showcase-wall__stat strong {
+  font-size: var(--text-lg);
+  color: var(--stat-number);
+}
+
+/* 追思牆卡片格線（13 位已歿先人長輩） */
+.showcase-memorial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.showcase-memorial-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--deceased-border);
+  background-color: var(--memorial-card-bg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.showcase-memorial-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.showcase-memorial-card__name {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.showcase-memorial-card__alt {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ornament-secondary);
+}
+
+.showcase-memorial-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.showcase-memorial-card__bio {
+  margin: var(--space-1) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+/* 文化印記牆（族語原名與長名／異體字） */
+.showcase-cultural-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: var(--space-4);
+}
+
+.showcase-cultural-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--showcase-card-border);
+  background-color: var(--cultural-card-bg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.showcase-cultural-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.showcase-cultural-card__tag {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background-color: var(--stat-surface);
+  color: var(--ornament-primary);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.showcase-cultural-card__name {
+  margin: var(--space-1) 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.showcase-cultural-card__alt {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--ornament-secondary);
+}
+
+.showcase-cultural-card__alt-label {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--stat-surface);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.showcase-cultural-card__meta {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.showcase-cultural-card__id {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   選配（預設關閉）：世代人像特寫輪播頁
    -------------------------------------------------------------------------- */
 .showcase-slide--member {
   display: grid;
@@ -695,6 +1309,24 @@
   gap: var(--space-3);
 }
 
+.showcase-controls.is-ambient-minimal {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--space-5) + var(--safe-bottom));
+  width: auto;
+  max-width: calc(100vw - var(--space-8));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  opacity: 0.9;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.showcase-controls.is-ambient-minimal:hover,
+.showcase-controls.is-ambient-minimal:focus-within {
+  opacity: 1;
+}
+
 .showcase-controls__group {
   display: flex;
   align-items: center;
@@ -736,7 +1368,8 @@
   transform: translateY(-1px);
 }
 
-.showcase-pill-btn.is-active {
+.showcase-pill-btn.is-active,
+.showcase-icon-btn.is-toggled {
   background-color: var(--color-accent-soft);
   border-color: var(--color-accent);
   color: var(--color-accent);
@@ -855,6 +1488,17 @@
     padding: var(--space-4);
   }
 
+  .showcase-branch__units,
+  .showcase-slide--branch.is-dense-branch .showcase-branch__units,
+  .showcase-memorial-grid,
+  .showcase-cultural-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .showcase-founder-card {
+    padding: var(--space-3) var(--space-4);
+  }
+
   .showcase-slide--member {
     padding: var(--space-4);
     gap: var(--space-5);
@@ -876,6 +1520,14 @@
     padding: var(--space-3);
     gap: var(--space-2);
     justify-content: center;
+  }
+
+  .showcase-controls.is-ambient-minimal {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--space-3) + var(--safe-bottom));
+    max-width: none;
+    border-radius: var(--radius-xl);
   }
 
   .showcase-controls__group {
@@ -903,10 +1555,12 @@
 }
 
 /* ==========================================================================
-   減少動態偏好保護（停用 Ken Burns 與進度條動畫）
+   減少動態偏好保護（停用氛圍光暈、Ken Burns 與進度條動畫）
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   .showcase-slide,
+  .showcase-ambient__orb,
+  .showcase-ambient.is-active .showcase-ambient__watermark,
   .showcase-portrait__img.is-running,
   .showcase-portrait__fallback.is-running,
   .showcase-progress-fill.is-running {

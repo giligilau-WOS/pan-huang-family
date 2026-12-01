@@ -687,3 +687,88 @@ export function ShowcaseThemeIcon({
     </svg>
   );
 }
+
+export function ShowcasePortraitToggleIcon({ size = 20 }: ControlIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect
+        x="4"
+        y="3"
+        width="16"
+        height="18"
+        rx="2.5"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+      />
+      <circle
+        cx="12"
+        cy="10"
+        r="3"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+      />
+      <path
+        d="M7.5 18C8.2 15.6 9.9 14.5 12 14.5C14.1 14.5 15.8 15.6 16.5 18"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function ShowcaseAmbientIcon({ size = 20 }: ControlIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3L13.7 8.3L19 10L13.7 11.7L12 17L10.3 11.7L5 10L10.3 8.3L12 3Z"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18.5 15.5L19.3 17.7L21.5 18.5L19.3 19.3L18.5 21.5L17.7 19.3L15.5 18.5L17.7 17.7L18.5 15.5Z"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinejoin="round"
+      />
+      <circle cx="5.5" cy="18.5" r="1.25" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function ShowcaseBranchIcon({ size = 20 }: ControlIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 20V10M12 10L6.5 5.5M12 10L17.5 5.5M12 15L6 13M12 15L18 13"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="6.5" cy="5.5" r="2" stroke="currentColor" strokeWidth="var(--icon-stroke, 1.75)" />
+      <circle cx="17.5" cy="5.5" r="2" stroke="currentColor" strokeWidth="var(--icon-stroke, 1.75)" />
+      <circle cx="12" cy="4" r="2" stroke="currentColor" strokeWidth="var(--icon-stroke, 1.75)" />
+    </svg>
+  );
+}
+
+export function ShowcaseCulturalIcon({ size = 20 }: ControlIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 19.5V5.5C4 4.4 4.9 3.5 6 3.5H18C19.1 3.5 20 4.4 20 5.5V19.5L16 17.5L12 19.5L8 17.5L4 19.5Z"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.5 8.5H15.5M8.5 12H13.5"
+        stroke="currentColor"
+        strokeWidth="var(--icon-stroke, 1.75)"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
