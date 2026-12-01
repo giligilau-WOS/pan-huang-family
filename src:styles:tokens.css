@@ -1,0 +1,321 @@
+/**
+ * 潘家家譜網頁 — 全站設計系統變數（階段一鎖定）
+ * ------------------------------------------------------------------
+ * 規範：
+ * 1. 所有前端元件（Tree / Admin / Showcase）一律引用此處語意變數，
+ *    禁止於元件 CSS 中私自寫死 Hex / RGB / HSL 色碼。
+ * 2. 雙主題皆通過 WCAG 2.2 對比標準（文字 >= 4.5:1、連線/圖示 >= 3:1）。
+ * 3. 字體採 Traditional Chinese 文化典藏配對（Noto Serif TC + Noto Sans TC），
+ *    並附帶完整系統繁體中文字型退回，確保離線與異體字（㨗、荲、姷、蓒、姸、琹）正常顯示。
+ */
+
+/* 可選：若專案於 index.html 載入 Google Fonts，建議加入：
+ * https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap
+ */
+
+/* ==========================================================================
+   1. 預設主題：日常紙本手札風（data-theme="paper"）
+   ========================================================================== */
+:root,
+[data-theme='paper'] {
+  color-scheme: light;
+
+  /* 背景與表層層級（溫潤宣紙與手札卡片） */
+  --bg-canvas: #f6f2ea;
+  --bg-surface: #fffdf9;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-muted: #ede6da;
+  --bg-surface-hover: #e5dccd;
+  --bg-scrim: rgba(28, 24, 19, 0.56);
+
+  /* 文字色階（皆通過 >= 4.5:1 對比檢核） */
+  --text-primary: #221e1a;      /* vs #FFFDF9 = 16.0:1 | vs #F6F2EA = 14.5:1 */
+  --text-secondary: #50483f;    /* vs #FFFDF9 = 8.9:1  | vs #EDE6DA = 7.4:1  */
+  --text-muted: #655c51;        /* vs #FFFDF9 = 6.5:1  | vs #F6F2EA = 5.9:1  */
+  --text-on-accent: #fffdf9;    /* vs #8C3B2B = 7.1:1 */
+
+  /* 品牌強調色（印泥朱紅與古銅金） */
+  --color-accent: #8c3b2b;
+  --color-accent-hover: #732f21;
+  --color-accent-soft: #f7e6e2;
+  --color-highlight: #a86b18;
+  --color-highlight-soft: #fbf1de;
+
+  /* 狀態語意色（供資料健檢、離線提示、表單驗證使用） */
+  --color-success: #25643b;
+  --color-success-bg: #e7f4eb;
+  --color-warning: #8c5300;
+  --color-warning-bg: #fcf1db;
+  --color-danger: #a62626;
+  --color-danger-bg: #fbe8e8;
+  --color-info: #1f5585;
+  --color-info-bg: #e8f2fa;
+
+  /* 邊框、分隔線與族譜連線（>= 3:1 非文字對比） */
+  --border-subtle: #dcd3c4;
+  --border-default: #bfb4a2;
+  --border-strong: #877c6b;
+  --connector-stroke: #857968;
+  --connector-spouse: #8c3b2b;
+  --connector-active: #732f21;
+
+  /* 四代家族辨識色（延續原家系圖 金／綠／藍／橘 語意，轉為溫潤典藏色調） */
+  --gen-0-fg: #524b43;
+  --gen-0-bg: #ece7de;
+  --gen-0-border: #b3aa9c;
+
+  --gen-1-fg: #7d5200;          /* 第 1 代：金琥珀 */
+  --gen-1-bg: #fcf4df;
+  --gen-1-border: #c99a2e;
+
+  --gen-2-fg: #235c32;          /* 第 2 代：竹青綠 */
+  --gen-2-bg: #e9f4ec;
+  --gen-2-border: #559667;
+
+  --gen-3-fg: #1b4f80;          /* 第 3 代：靛青藍 */
+  --gen-3-bg: #e8f2fa;
+  --gen-3-border: #4d85b8;
+
+  --gen-4-fg: #943e10;          /* 第 4 代：暖陶橘 */
+  --gen-4-bg: #fceded;
+  --gen-4-border: #cc7341;
+
+  /* 已歿成員低調紀念標記 */
+  --deceased-fg: #5c544a;
+  --deceased-bg: #eee8dd;
+  --deceased-border: #a69c8e;
+
+  /* 陰影與焦點外框 */
+  --shadow-sm: 0 1px 2px rgba(34, 30, 26, 0.08);
+  --shadow-md: 0 4px 12px rgba(34, 30, 26, 0.1);
+  --shadow-lg: 0 12px 28px rgba(34, 30, 26, 0.14);
+  --focus-ring: 0 0 0 3px rgba(140, 59, 43, 0.35);
+
+  /* 字體家族（涵蓋繁體異體字、族語羅馬拼音與等寬編號） */
+  --font-display: 'Noto Serif TC', 'Songti TC', 'PMingLiU', 'PingFang TC', serif;
+  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC',
+    system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-latin: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 字級刻度（日常閱讀基準 >= 16px，友善跨世代長輩） */
+  --text-xs: 0.8125rem;   /* 13px：次要編號、輔助徽章 */
+  --text-sm: 0.9375rem;   /* 15px：卡片副標、原名拼音 */
+  --text-base: 1rem;      /* 16px：標準內文 */
+  --text-lg: 1.125rem;    /* 18px：卡片主姓名 */
+  --text-xl: 1.375rem;    /* 22px：區塊標題 */
+  --text-2xl: 1.75rem;    /* 28px：頁面主標 */
+  --text-3xl: 2.25rem;    /* 36px：動態展示頁標題 */
+  --text-hero: 3.25rem;   /* 52px：聚會開場主視覺 */
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+
+  /* 間距刻度（4px / 8px 韻律） */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* 圓角與圖示尺寸（統一單線向量風格） */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 1.75px;
+
+  /* 觸控與版面佈局尺寸 */
+  --touch-target-min: 44px;
+  --topbar-height: 64px;
+  --drawer-width: 380px;
+  --node-card-min-width: 176px;
+  --node-card-max-width: 248px; /* 足以容納「佬祖.魯魯安.達拉拔丹」與族語雙行顯示 */
+  --node-card-padding: 12px 14px;
+  --connector-width: 2px;
+
+  /* 安全區域（手機瀏覽固定導覽列防遮擋） */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Z-Index 階層 */
+  --z-canvas: 1;
+  --z-controls: 20;
+  --z-topbar: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* 動效與轉場時間（僅作用於 transform / opacity） */
+  --duration-fast: 150ms;
+  --duration-normal: 260ms;
+  --duration-slow: 420ms;
+  --duration-showcase-slide: 7500ms;
+  --duration-ken-burns: 8000ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ==========================================================================
+   2. 聚會投影模式：高對比深色展演主題（data-theme="projection"）
+      專為 1920×1080（16:9）大螢幕 3 公尺外長輩觀看最佳化
+   ========================================================================== */
+[data-theme='projection'] {
+  color-scheme: dark;
+
+  /* 深炭投影底色（低眩光、高層次分離） */
+  --bg-canvas: #111418;
+  --bg-surface: #1b2027;
+  --bg-surface-elevated: #242b35;
+  --bg-surface-muted: #212730;
+  --bg-surface-hover: #2d3542;
+  --bg-scrim: rgba(7, 9, 12, 0.78);
+
+  /* 高亮度暖白字色（全數 >= 5.5:1 對比） */
+  --text-primary: #f6f3ec;      /* vs #1B2027 = 14.8:1 */
+  --text-secondary: #cbc5b9;    /* vs #1B2027 = 9.7:1  */
+  --text-muted: #aba496;        /* vs #1B2027 = 6.7:1  */
+  --text-on-accent: #111418;    /* vs #E88368 = 7.4:1  */
+
+  /* 高可見強調色 */
+  --color-accent: #e88368;
+  --color-accent-hover: #f29b83;
+  --color-accent-soft: rgba(232, 131, 104, 0.18);
+  --color-highlight: #f3c456;
+  --color-highlight-soft: rgba(243, 196, 86, 0.18);
+
+  /* 狀態語意色 */
+  --color-success: #6bd68b;
+  --color-success-bg: rgba(107, 214, 139, 0.16);
+  --color-warning: #f5c25b;
+  --color-warning-bg: rgba(245, 194, 91, 0.16);
+  --color-danger: #ff7b7b;
+  --color-danger-bg: rgba(255, 123, 123, 0.16);
+  --color-info: #78bdff;
+  --color-info-bg: rgba(120, 189, 255, 0.16);
+
+  /* 高辨識邊框與加粗投影連線 */
+  --border-subtle: #2e3642;
+  --border-default: #4a5566;
+  --border-strong: #7b8799;
+  --connector-stroke: #8c98aa;
+  --connector-spouse: #e88368;
+  --connector-active: #f3c456;
+  --connector-width: 2.5px;
+
+  /* 四代家族高亮辨識色（遠距投影一目了然） */
+  --gen-0-fg: #ded8cc;
+  --gen-0-bg: rgba(222, 216, 204, 0.14);
+  --gen-0-border: #8d867a;
+
+  --gen-1-fg: #f7ca59;          /* 第 1 代：亮金 */
+  --gen-1-bg: rgba(247, 202, 89, 0.16);
+  --gen-1-border: #e5b23a;
+
+  --gen-2-fg: #7de092;          /* 第 2 代：亮翠綠 */
+  --gen-2-bg: rgba(125, 224, 146, 0.16);
+  --gen-2-border: #52bd6b;
+
+  --gen-3-fg: #7dc2ff;          /* 第 3 代：亮天藍 */
+  --gen-3-bg: rgba(125, 194, 255, 0.16);
+  --gen-3-border: #4ea2f0;
+
+  --gen-4-fg: #ffa46e;          /* 第 4 代：亮暖橘 */
+  --gen-4-bg: rgba(255, 164, 110, 0.16);
+  --gen-4-border: #eb8449;
+
+  /* 已歿成員柔和光環標記 */
+  --deceased-fg: #cbc5b9;
+  --deceased-bg: rgba(203, 197, 185, 0.14);
+  --deceased-border: #8d877c;
+
+  /* 投影模式強化陰影與焦點外框 */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(243, 196, 86, 0.55);
+
+  /* 投影模式自動放大字級與卡片尺寸（確保 3 公尺外可讀） */
+  --text-xs: 0.9375rem;   /* 15px */
+  --text-sm: 1.0625rem;   /* 17px */
+  --text-base: 1.1875rem; /* 19px */
+  --text-lg: 1.375rem;    /* 22px：族譜卡片姓名大幅強化 */
+  --text-xl: 1.625rem;    /* 26px */
+  --text-2xl: 2.125rem;   /* 34px */
+  --text-3xl: 2.75rem;    /* 44px */
+  --text-hero: 4rem;      /* 64px */
+
+  --node-card-min-width: 212px;
+  --node-card-max-width: 296px;
+  --node-card-padding: 14px 18px;
+}
+
+/* ==========================================================================
+   3. 基礎語意輔助與無障礙重置（全站安全預設）
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+/* 數字對齊（用於看板統計、人數與年份） */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 鍵盤可見焦點（不可移除） */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* 尊重系統減少動態偏好設定 */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme='paper'],
+  [data-theme='projection'] {
+    --duration-fast: 0.01ms;
+    --duration-normal: 0.01ms;
+    --duration-slow: 0.01ms;
+    --duration-ken-burns: 0.01ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
