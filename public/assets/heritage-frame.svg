@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" fill="none" aria-hidden="true">
+  <!-- 外框細線與四角典藏回紋 -->
+  <rect x="28" y="28" width="1864" height="1024" rx="18" stroke="#8c7f6d" stroke-width="1.5" stroke-opacity="0.55" />
+  <rect x="40" y="40" width="1840" height="1000" rx="12" stroke="#8c3b2b" stroke-width="1" stroke-opacity="0.35" />
+
+  <!-- 左上角紋 -->
+  <g stroke="#8c3b2b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 132V52C40 45.373 45.373 40 52 40H132" />
+    <path d="M56 108V56H108" stroke="#9c6214" stroke-width="1.5" />
+    <path d="M56 76H76V56" stroke="#8c3b2b" stroke-width="1.5" />
+    <circle cx="66" cy="66" r="2.5" fill="#8c3b2b" stroke="none" />
+  </g>
+
+  <!-- 右上角紋 -->
+  <g stroke="#8c3b2b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1880 132V52C1880 45.373 1874.63 40 1868 40H1788" />
+    <path d="M1864 108V56H1812" stroke="#9c6214" stroke-width="1.5" />
+    <path d="M1864 76H1844V56" stroke="#8c3b2b" stroke-width="1.5" />
+    <circle cx="1854" cy="66" r="2.5" fill="#8c3b2b" stroke="none" />
+  </g>
+
+  <!-- 左下角紋 -->
+  <g stroke="#8c3b2b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 948V1028C40 1034.63 45.373 1040 52 1040H132" />
+    <path d="M56 972V1024H108" stroke="#9c6214" stroke-width="1.5" />
+    <path d="M56 1004H76V1024" stroke="#8c3b2b" stroke-width="1.5" />
+    <circle cx="66" cy="1014" r="2.5" fill="#8c3b2b" stroke="none" />
+  </g>
+
+  <!-- 右下角紋 -->
+  <g stroke="#8c3b2b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1880 948V1028C1880 1034.63 1874.63 1040 1868 1040H1788" />
+    <path d="M1864 972V1024H1812" stroke="#9c6214" stroke-width="1.5" />
+    <path d="M1864 1004H1844V1024" stroke="#8c3b2b" stroke-width="1.5" />
+    <circle cx="1854" cy="1014" r="2.5" fill="#8c3b2b" stroke="none" />
+  </g>
+</svg>

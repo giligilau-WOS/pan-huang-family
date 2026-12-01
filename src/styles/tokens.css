@@ -165,6 +165,75 @@
   --duration-ken-burns: 8000ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ------------------------------------------------------------------------
+     Showcase 聚會展演、紋樣裝飾與統計看板語意變數（日常紙本手札風）
+     ------------------------------------------------------------------------ */
+  --showcase-bg: linear-gradient(155deg, #f8f4ec 0%, #f1e9dc 55%, #eae0cf 100%);
+  --showcase-bg-radial-1: radial-gradient(
+    circle at 14% 18%,
+    rgba(168, 107, 24, 0.12) 0%,
+    rgba(168, 107, 24, 0) 52%
+  );
+  --showcase-bg-radial-2: radial-gradient(
+    circle at 86% 82%,
+    rgba(140, 59, 43, 0.1) 0%,
+    rgba(140, 59, 43, 0) 54%
+  );
+  --showcase-surface: #fffdf9;
+  --showcase-surface-glass: rgba(255, 253, 249, 0.92);
+  --showcase-card-border: #d5cab8;
+  --showcase-control-bg: rgba(255, 253, 249, 0.95);
+  --showcase-control-border: #bfb4a2;
+  --showcase-control-text: #221e1a;
+  --showcase-stage-max-width: 1480px;
+
+  /* 細緻宣紙紋理（純內嵌 Data-URI SVG，無外部相依） */
+  --paper-grain-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  --paper-grain-opacity: 0.08;
+
+  /* 典藏紋樣與家徽色（非文字對比 >= 3:1） */
+  --ornament-primary: #8c3b2b;
+  --ornament-secondary: #8a5612;
+  --ornament-subtle: #8c7f6d;
+  --crest-bg: #fbf4e6;
+  --crest-border: #8c3b2b;
+  --crest-stroke: #732f21;
+  --crest-accent: #9c6214;
+
+  /* 進度條與統計長條圖（全部通過 >= 4.5:1 / >= 3:1 對比檢核） */
+  --progress-track: #d9cfc0;
+  --progress-fill: #8c3b2b;
+  --bar-track: #e6ddd0;
+  --branch-color-1: #8c3b2b; /* 潘進財支系：印泥朱紅 */
+  --branch-color-2: #235c32; /* 潘春花支系：竹青綠 */
+  --branch-color-3: #8a5612; /* 黃榮造陳美女支系：古銅金 */
+  --branch-color-4: #1b4f80; /* 潘春桃支系：靛青藍 */
+  --branch-color-5: #743967; /* 潘春菊支系：典雅梅紫 */
+  --branch-color-6: #943e10; /* 潘春蓮支系：暖陶橘 */
+
+  /* 數據看板卡片與已歿光環 */
+  --stat-surface: #fffdf9;
+  --stat-surface-alt: #f4ede1;
+  --stat-border: #cfc4b2;
+  --stat-number: #732f21;
+  --stat-label: #50483f;
+  --deceased-halo: #786f62;
+
+  /* 肖像框與預設 SVG 頭像 */
+  --portrait-bg: linear-gradient(160deg, #f3ebdd 0%, #e7dcc9 100%);
+  --portrait-border: #b8aa95;
+  --portrait-silhouette: #6c6255;
+  --portrait-accent: #8c3b2b;
+  --portrait-pattern: rgba(140, 59, 43, 0.14);
+
+  /* Showcase 響應式展演字級 */
+  --showcase-hero-size: clamp(2.125rem, 4.4vw, 3.75rem);
+  --showcase-title-size: clamp(1.5rem, 2.6vw, 2.375rem);
+  --showcase-name-size: clamp(1.875rem, 3.6vw, 3.25rem);
+  --showcase-alt-name-size: clamp(1.125rem, 1.8vw, 1.625rem);
+  --showcase-stat-size: clamp(2rem, 3.4vw, 3rem);
+  --showcase-body-size: clamp(1rem, 1.35vw, 1.25rem);
 }
 
 /* ==========================================================================
@@ -259,6 +328,72 @@
   --node-card-min-width: 212px;
   --node-card-max-width: 296px;
   --node-card-padding: 14px 18px;
+
+  /* ------------------------------------------------------------------------
+     Showcase 聚會展演、紋樣裝飾與統計看板語意變數（高對比深色投影模式）
+     ------------------------------------------------------------------------ */
+  --showcase-bg: linear-gradient(155deg, #0c0f14 0%, #141922 55%, #19202b 100%);
+  --showcase-bg-radial-1: radial-gradient(
+    circle at 14% 18%,
+    rgba(243, 196, 86, 0.14) 0%,
+    rgba(243, 196, 86, 0) 50%
+  );
+  --showcase-bg-radial-2: radial-gradient(
+    circle at 86% 82%,
+    rgba(232, 131, 104, 0.13) 0%,
+    rgba(232, 131, 104, 0) 52%
+  );
+  --showcase-surface: #1b2027;
+  --showcase-surface-glass: rgba(27, 32, 39, 0.92);
+  --showcase-card-border: #3d4757;
+  --showcase-control-bg: rgba(24, 29, 36, 0.95);
+  --showcase-control-border: #4a5566;
+  --showcase-control-text: #f6f3ec;
+
+  --paper-grain-opacity: 0.04;
+
+  /* 高可見典藏紋樣與家徽色（vs #111418 皆 >= 3.8:1） */
+  --ornament-primary: #e88368;
+  --ornament-secondary: #f3c456;
+  --ornament-subtle: #667387;
+  --crest-bg: #222833;
+  --crest-border: #f3c456;
+  --crest-stroke: #f6f3ec;
+  --crest-accent: #e88368;
+
+  /* 進度條與統計長條圖（深底亮色高對比，全數 >= 6.5:1） */
+  --progress-track: #2e3642;
+  --progress-fill: #f3c456;
+  --bar-track: #29313d;
+  --branch-color-1: #e88368;
+  --branch-color-2: #6bd68b;
+  --branch-color-3: #f3c456;
+  --branch-color-4: #78bdff;
+  --branch-color-5: #d997eb;
+  --branch-color-6: #ffa46e;
+
+  /* 數據看板卡片與已歿光環 */
+  --stat-surface: #1b2027;
+  --stat-surface-alt: #222933;
+  --stat-border: #3c4656;
+  --stat-number: #f3c456;
+  --stat-label: #cbc5b9;
+  --deceased-halo: #cbc5b9;
+
+  /* 肖像框與預設 SVG 頭像 */
+  --portrait-bg: linear-gradient(160deg, #212832 0%, #171c23 100%);
+  --portrait-border: #556275;
+  --portrait-silhouette: #b8b1a3;
+  --portrait-accent: #f3c456;
+  --portrait-pattern: rgba(243, 196, 86, 0.16);
+
+  /* 投影模式強化展演字級（1920×1080 3 公尺外清晰辨識） */
+  --showcase-hero-size: clamp(2.5rem, 5vw, 4.5rem);
+  --showcase-title-size: clamp(1.75rem, 3vw, 2.75rem);
+  --showcase-name-size: clamp(2.125rem, 4.2vw, 3.875rem);
+  --showcase-alt-name-size: clamp(1.25rem, 2.1vw, 1.9rem);
+  --showcase-stat-size: clamp(2.25rem, 3.8vw, 3.5rem);
+  --showcase-body-size: clamp(1.125rem, 1.55vw, 1.45rem);
 }
 
 /* ==========================================================================

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" role="img" aria-label="潘家家族印記家徽">
+  <title>潘家家族印記家徽</title>
+  <!-- 外層八角與雙圓典藏紋框 -->
+  <circle cx="60" cy="60" r="56" fill="#fbf4e6" stroke="#8c3b2b" stroke-width="2" />
+  <circle cx="60" cy="60" r="49" stroke="#9c6214" stroke-width="1.25" stroke-dasharray="3 3" />
+  <!-- 四方位細緻菱形角飾 -->
+  <path d="M60 7L63 11L60 15L57 11Z" fill="#8c3b2b" />
+  <path d="M60 105L63 109L60 113L57 109Z" fill="#8c3b2b" />
+  <path d="M7 60L11 57L15 60L11 63Z" fill="#8c3b2b" />
+  <path d="M105 60L109 57L113 60L109 63Z" fill="#8c3b2b" />
+  <!-- 枝脈承傳樹紋（象徵六支系與四代繁衍） -->
+  <path
+    d="M60 88V36M60 66C48 66 41 58 38 48M60 66C72 66 79 58 82 48M60 52C52 50 47 44 45 37M60 52C68 50 73 44 75 37"
+    stroke="#732f21"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- 根脈穩固基底弧線 -->
+  <path
+    d="M42 88C48 82 54 81 60 81C66 81 72 82 78 88"
+    stroke="#9c6214"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+  <!-- 枝頭果實／星點（6 支系與先祖主幹） -->
+  <circle cx="60" cy="31" r="4" fill="#8c3b2b" />
+  <circle cx="37" cy="45" r="3" fill="#9c6214" />
+  <circle cx="83" cy="45" r="3" fill="#9c6214" />
+  <circle cx="44" cy="34" r="2.75" fill="#8c3b2b" />
+  <circle cx="76" cy="34" r="2.75" fill="#8c3b2b" />
+  <circle cx="51" cy="74" r="2.25" fill="#9c6214" />
+  <circle cx="69" cy="74" r="2.25" fill="#9c6214" />
+</svg>
