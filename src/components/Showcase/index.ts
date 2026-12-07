@@ -30,3 +30,22 @@ export {
   type DeceasedHaloIconProps,
   type DefaultPortraitSvgProps,
 } from './FamilyOrnaments';
+
+export {
+  computeBoundingBoxFromUnits,
+  computeCameraForBox,
+  computeFlightDurationMs,
+  interpolateCameraHyperbolic,
+  type BoundingBox,
+  type CameraFitOptions,
+  type CameraState,
+  type ViewportSize,
+} from './tourCamera';
+
+export {
+  buildTourStops,
+  type TourChapter,
+  type TourStop,
+  type TourStopType,
+} from './tourStops';
+

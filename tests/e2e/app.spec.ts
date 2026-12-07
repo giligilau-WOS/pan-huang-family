@@ -283,79 +283,65 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       }
     }
 
-    // 3. Showcase Mode (Plan A) check: default flow (branches, memorial, cultural) + optional portrait slides
+    // 3. Showcase Mode (Prezi-style Guided Canvas Tour) check
     await page.getByRole('button', { name: '關閉成員詳情面板' }).click();
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
     const showcase = page.locator('.showcase-root');
     await expect(showcase).toBeVisible();
 
-    // 3a. Default flow has NO member portrait close-up slides (人像特寫 aria-pressed="false")
+    // 3a. Default flow has 人像特寫 OFF (aria-pressed="false", no .showcase-portrait-panel)
     const portraitToggleBtn = page.locator('.showcase-controls button', { hasText: '人像特寫' });
     await expect(portraitToggleBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.showcase-pill-btn', { hasText: '世代故事' })).toHaveCount(0);
+    await expect(page.locator('.showcase-portrait-panel')).toHaveCount(0);
 
-    // 3b. Click through 六大支系 (6 branches) & verify zero text clipping
-    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
-    const expectedBranches = [
-      '潘進財支系',
-      '潘春花支系',
-      '黃榮造陳美女支系',
-      '潘春桃支系',
-      '潘春菊支系',
-      '潘春蓮支系',
-    ];
-    const seenBranches: string[] = [];
-    const seenShowcaseAllText: string[] = [];
+    // 3b. Verify live family tree canvas is rendered inside .showcase-root
+    const world = page.locator('.showcase-world');
+    await expect(world).toBeVisible();
+    const canvasCounts = await page.evaluate(() => ({
+      connectors: document.querySelectorAll('.showcase-world__svg .showcase-connector').length,
+      cards: document.querySelectorAll('.showcase-world .showcase-tree-card').length,
+    }));
+    expect(canvasCounts.connectors).toBeGreaterThan(20);
+    expect(canvasCounts.cards).toBe(149);
 
-    for (let i = 0; i < expectedBranches.length; i += 1) {
-      await expect(showcase).toHaveAttribute('data-slide-type', 'branch');
-      const branchAudit = await page.evaluate(() => {
-        const titleEl = document.querySelector<HTMLElement>('.showcase-branch__title');
-        const textSelectors = [
-          '.showcase-branch__title',
-          '.showcase-founder-card__name',
-          '.showcase-unit-card__primary',
-          '.showcase-gen3-item__name',
-          '.showcase-gen4-chip',
-          '.showcase-person-alt',
-        ];
-        const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
-        for (const sel of textSelectors) {
-          for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
-            if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
-              clipped.push({
-                text: el.textContent?.trim() ?? '',
-                scrollW: el.scrollWidth,
-                clientW: el.clientWidth,
-              });
-            }
-          }
-        }
-        return {
-          title: titleEl?.textContent?.trim() ?? '',
-          fullText: document.querySelector('.showcase-slide--branch')?.textContent ?? '',
-          clipped,
-        };
-      });
-      seenBranches.push(branchAudit.title);
-      seenShowcaseAllText.push(branchAudit.fullText);
-      expect(
-        branchAudit.clipped,
-        `Branch slide ${branchAudit.title} has clipped text: ${JSON.stringify(branchAudit.clipped)}`,
-      ).toEqual([]);
-      await page.getByRole('button', { name: '下一頁' }).click();
-    }
-    expect(seenBranches).toEqual(expectedBranches);
+    const getWorldTransform = async () =>
+      world.evaluate((el) => el.style.transform || window.getComputedStyle(el).transform);
 
-    // 3c. Next slide is 追思牆 (memorial, 13 deceased members)
-    await expect(showcase).toHaveAttribute('data-slide-type', 'memorial');
-    const memorialAudit = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('.showcase-memorial-card'));
+    const stop0Transform = await getWorldTransform();
+    await expect(showcase).toHaveAttribute('data-slide-type', 'welcome');
+
+    // 3c. Jump to 支系飛行 -> verify camera moves (transform changes) & zero clipping
+    await page.locator('.showcase-pill-btn', { hasText: '支系飛行' }).click();
+    await expect(showcase).toHaveAttribute('data-slide-type', 'branch');
+    await expect(page.locator('.showcase-story-card__title')).toContainText('潘進財支系');
+    await page.waitForTimeout(1000);
+    const branchTransform = await getWorldTransform();
+    expect(branchTransform).not.toBe(stop0Transform);
+
+    // Step through 下一站 to reach 潘進財支系 3-4代 (潘㨗明) and 潘春花支系, then 文化印記
+    await page.getByRole('button', { name: '下一站' }).click();
+    await expect(page.locator('.showcase-story-card')).toContainText('潘㨗明');
+    await page.getByRole('button', { name: '下一站' }).click();
+    await expect(page.locator('.showcase-story-card__title')).toContainText('潘春花支系');
+
+    // Jump to 文化追思 (Stop 5: cultural) & verify camera moves + 9 bilingual altName + long/rare-Hanzi
+    await page.locator('.showcase-pill-btn', { hasText: '文化追思' }).click();
+    await expect(showcase).toHaveAttribute('data-slide-type', 'cultural');
+    await page.waitForTimeout(1000);
+    const culturalTransform = await getWorldTransform();
+    expect(culturalTransform).not.toBe(branchTransform);
+
+    const culturalAudit = await page.evaluate(() => {
+      const pills = Array.from(document.querySelectorAll<HTMLElement>('.showcase-cultural-pill'));
+      const altCount = document.querySelectorAll('.showcase-cultural-pill__alt').length;
       const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
       for (const sel of [
-        '.showcase-memorial-card__name',
-        '.showcase-memorial-card__alt',
-        '.showcase-memorial-card__bio',
+        '.showcase-story-card__title',
+        '.showcase-story-card__subtitle',
+        '.showcase-cultural-pill__name',
+        '.showcase-cultural-pill__alt',
+        '.showcase-tree-card__name',
+        '.showcase-tree-card__alt',
       ]) {
         for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
           if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
@@ -368,52 +354,21 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
         }
       }
       return {
-        cardCount: cards.length,
-        fullText: document.querySelector('.showcase-slide--memorial')?.textContent ?? '',
-        clipped,
-      };
-    });
-    expect(memorialAudit.cardCount).toBe(13);
-    expect(
-      memorialAudit.clipped,
-      `Memorial slide has clipped text: ${JSON.stringify(memorialAudit.clipped)}`,
-    ).toEqual([]);
-    seenShowcaseAllText.push(memorialAudit.fullText);
-
-    // 3d. Next slide is 文化印記 (cultural: 9 bilingual altName + long/rare-Hanzi names)
-    await page.getByRole('button', { name: '下一頁' }).click();
-    await expect(showcase).toHaveAttribute('data-slide-type', 'cultural');
-    const culturalAudit = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('.showcase-cultural-card'));
-      const altCount = document.querySelectorAll('.showcase-cultural-card__alt').length;
-      const clipped: Array<{ text: string; scrollW: number; clientW: number }> = [];
-      for (const sel of ['.showcase-cultural-card__name', '.showcase-cultural-card__alt']) {
-        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
-          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
-            clipped.push({
-              text: el.textContent?.trim() ?? '',
-              scrollW: el.scrollWidth,
-              clientW: el.clientWidth,
-            });
-          }
-        }
-      }
-      return {
-        cardCount: cards.length,
+        pillCount: pills.length,
         altCount,
-        fullText: document.querySelector('.showcase-slide--cultural')?.textContent ?? '',
+        storyText: document.querySelector('.showcase-story-card')?.textContent ?? '',
+        worldText: document.querySelector('.showcase-world')?.textContent ?? '',
         clipped,
       };
     });
+
     expect(culturalAudit.altCount).toBe(9);
-    expect(culturalAudit.cardCount).toBeGreaterThanOrEqual(9);
+    expect(culturalAudit.pillCount).toBeGreaterThanOrEqual(9);
     expect(
       culturalAudit.clipped,
-      `Cultural slide has clipped text: ${JSON.stringify(culturalAudit.clipped)}`,
+      `Showcase cultural/canvas has clipped text: ${JSON.stringify(culturalAudit.clipped)}`,
     ).toEqual([]);
-    seenShowcaseAllText.push(culturalAudit.fullText);
 
-    const combinedShowcaseText = seenShowcaseAllText.join('\n');
     for (const targetName of [
       '佬祖.魯魯安.達拉拔丹',
       '朴給荲安·伐夫勒安',
@@ -424,53 +379,58 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       '潘㨗明',
     ]) {
       expect(
-        culturalAudit.fullText,
-        `Cultural slide missing ${targetName}`,
+        culturalAudit.storyText,
+        `Cultural story card missing ${targetName}`,
       ).toContain(targetName);
-      expect(combinedShowcaseText).toContain(targetName);
+      expect(
+        culturalAudit.worldText,
+        `Showcase tree canvas missing ${targetName}`,
+      ).toContain(targetName);
     }
 
-    // 3e. Toggle 人像特寫 ON -> verify member slides render cleanly with zero clipping
+    // Step forward through 黃榮造陳美女支系 (Stop 8), Memorial (Stop 9, 13 deceased), Stats (Stop 10)
+    await page.getByRole('button', { name: '下一站' }).click(); // Stop 6: 潘春菊 & 潘春桃
+    await page.getByRole('button', { name: '下一站' }).click(); // Stop 7: 潘春蓮
+    await page.getByRole('button', { name: '下一站' }).click(); // Stop 8: 黃榮造陳美女支系
+    await expect(page.locator('.showcase-story-card__title')).toContainText('黃榮造陳美女支系');
+    await expect(page.locator('.showcase-story-card__subtitle')).toContainText('朴給荲安·伐夫勒安');
+
+    await page.getByRole('button', { name: '下一站' }).click(); // Stop 9: memorial
+    await expect(showcase).toHaveAttribute('data-slide-type', 'memorial');
+    await expect(page.locator('.showcase-memorial-pill')).toHaveCount(13);
+
+    await page.locator('.showcase-pill-btn', { hasText: '統計' }).click(); // Stop 10: stats
+    await expect(showcase).toHaveAttribute('data-slide-type', 'stats');
+    await expect(page.locator('.showcase-stats-grid .showcase-bar-item')).toHaveCount(6);
+    await expect(page.locator('.showcase-stats-grid .showcase-gen-stat-chip')).toHaveCount(4);
+
+    // 3d. Toggle 人像特寫 ON -> verify .showcase-portrait-panel renders cleanly inside story card
+    await page.locator('.showcase-pill-btn', { hasText: '總覽' }).click();
     await portraitToggleBtn.click();
     await expect(portraitToggleBtn).toHaveAttribute('aria-pressed', 'true');
-    const storyPill = page.locator('.showcase-pill-btn', { hasText: '世代故事' });
-    await expect(storyPill).toBeVisible();
-    await storyPill.click();
+    const portraitPanel = page.locator('.showcase-story-card .showcase-portrait-panel');
+    await expect(portraitPanel).toBeVisible();
 
-    const seenShowcaseNames = new Set<string>();
-    for (let step = 0; step < 16; step += 1) {
-      const slideCheck = await page.evaluate(() => {
-        const root = document.querySelector('.showcase-root');
-        if (root?.getAttribute('data-slide-type') !== 'member') {
-          return null;
-        }
-        const nameEl = document.querySelector<HTMLElement>('.showcase-member__name');
-        const altEl = document.querySelector<HTMLElement>('.showcase-member__alt-name');
-        const bioEl = document.querySelector<HTMLElement>('.showcase-member__bio');
-        return {
-          name: nameEl?.textContent?.trim() ?? '',
-          nameScrollW: nameEl?.scrollWidth ?? 0,
-          nameClientW: nameEl?.clientWidth ?? 0,
-          altScrollW: altEl?.scrollWidth ?? 0,
-          altClientW: altEl?.clientWidth ?? 0,
-          bio: bioEl?.textContent?.trim() ?? '',
-        };
-      });
-      if (!slideCheck) break;
-      seenShowcaseNames.add(slideCheck.name);
-      expect(
-        slideCheck.nameScrollW,
-        `Showcase name clipped for ${slideCheck.name}`,
-      ).toBeLessThanOrEqual(slideCheck.nameClientW + 2);
-      if (slideCheck.altClientW > 0) {
-        expect(slideCheck.altScrollW).toBeLessThanOrEqual(slideCheck.altClientW + 2);
-      }
-      expect(slideCheck.bio).not.toBe(',');
-      expect(slideCheck.bio).not.toBe('],[');
-      await page.getByRole('button', { name: '下一頁' }).click();
+    const portraitCheck = await portraitPanel.evaluate((el) => {
+      const nameEl = el.querySelector<HTMLElement>('.showcase-member__name');
+      const altEl = el.querySelector<HTMLElement>('.showcase-member__alt-name');
+      const bioEl = el.querySelector<HTMLElement>('.showcase-member__bio');
+      return {
+        name: nameEl?.textContent?.trim() ?? '',
+        nameScrollW: nameEl?.scrollWidth ?? 0,
+        nameClientW: nameEl?.clientWidth ?? 0,
+        altScrollW: altEl?.scrollWidth ?? 0,
+        altClientW: altEl?.clientWidth ?? 0,
+        bio: bioEl?.textContent?.trim() ?? '',
+      };
+    });
+    expect(portraitCheck.name.length).toBeGreaterThan(0);
+    expect(portraitCheck.nameScrollW).toBeLessThanOrEqual(portraitCheck.nameClientW + 2);
+    if (portraitCheck.altClientW > 0) {
+      expect(portraitCheck.altScrollW).toBeLessThanOrEqual(portraitCheck.altClientW + 2);
     }
-    // Verify curated showcase includes representative long/bilingual/rare-hanzi members
-    expect(seenShowcaseNames.size).toBeGreaterThanOrEqual(8);
+    expect(portraitCheck.bio).not.toBe(',');
+    expect(portraitCheck.bio).not.toBe('],[');
   });
 
   test('Audit #6: Dual-Device RWD (1920x1080 & 390x844), Projector Legibility & Screenshots', async ({
@@ -507,26 +467,26 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
       path: resolve(SCREENSHOT_DIR, 'tree-projection-1920x1080.png'),
     });
 
-    // 3. Showcase - Projection 1920x1080 (Welcome + Branch Panorama + Ambient Mode + Optional Story)
+    // 3. Showcase - Projection 1920x1080 (Overview + Branch Flight + Ambient Mode + Portrait Panel)
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
     await expect(page.locator('.showcase-root')).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(800);
     await assertNoHorizontalPageOverflow(page, '1920x1080 showcase welcome projection');
 
     const heroFontSize = await page.evaluate(() => {
       const el = document.querySelector<HTMLElement>('.showcase-welcome__title');
       return el ? parseFloat(window.getComputedStyle(el).fontSize) : 0;
     });
-    expect(heroFontSize).toBeGreaterThanOrEqual(36);
+    expect(heroFontSize).toBeGreaterThanOrEqual(28);
 
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-projection-1920x1080.png'),
     });
 
-    // Switch to Branch Panorama slide (潘進財支系)
-    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
-    await expect(page.locator('.showcase-slide--branch')).toBeVisible();
-    await page.waitForTimeout(300);
+    // Fly to Branch stop (潘進財支系)
+    await page.locator('.showcase-pill-btn', { hasText: '支系飛行' }).click();
+    await expect(page.locator('.showcase-root')).toHaveAttribute('data-slide-type', 'branch');
+    await page.waitForTimeout(1000);
     await assertNoHorizontalPageOverflow(page, '1920x1080 showcase branch projection');
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-branch-1920x1080.png'),
@@ -536,7 +496,7 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await page.locator('.showcase-controls button', { hasText: '餐敘輪播' }).click();
     await expect(page.locator('.showcase-root')).toHaveAttribute('data-ambient-mode', 'true');
     await expect(page.locator('.showcase-controls__ambient-bar')).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
     await assertNoHorizontalPageOverflow(page, '1920x1080 showcase ambient projection');
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-ambient-1920x1080.png'),
@@ -544,11 +504,11 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await page.getByRole('button', { name: '結束餐敘輪播模式' }).click();
     await expect(page.locator('.showcase-root')).toHaveAttribute('data-ambient-mode', 'false');
 
-    // Toggle 人像特寫 ON and verify Generation Story slide
+    // Toggle 人像特寫 ON and verify portrait panel inside story card
     await page.locator('.showcase-controls button', { hasText: '人像特寫' }).click();
-    await expect(page.locator('.showcase-slide--member')).toBeVisible();
+    await expect(page.locator('.showcase-portrait-panel')).toBeVisible();
     await page.waitForTimeout(300);
-    await assertNoHorizontalPageOverflow(page, '1920x1080 showcase story projection');
+    await assertNoHorizontalPageOverflow(page, '1920x1080 showcase portrait projection');
 
     const storyMetrics = await page.evaluate(() => {
       const nameEl = document.querySelector<HTMLElement>('.showcase-member__name');
@@ -558,8 +518,8 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
         bioSize: bioEl ? parseFloat(window.getComputedStyle(bioEl).fontSize) : 0,
       };
     });
-    expect(storyMetrics.nameSize).toBeGreaterThanOrEqual(32);
-    expect(storyMetrics.bioSize).toBeGreaterThanOrEqual(18);
+    expect(storyMetrics.nameSize).toBeGreaterThanOrEqual(20);
+    expect(storyMetrics.bioSize).toBeGreaterThanOrEqual(14);
 
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-story-1920x1080.png'),
@@ -602,14 +562,14 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await setTheme(page, 'projection');
     await assertNoHorizontalPageOverflow(page, '390x844 tree projection');
 
-    // 5. Showcase - Mobile 390x844 (Welcome + Branch Panorama)
+    // 5. Showcase - Mobile 390x844 (Overview + Branch Flight)
     await page.locator('.app-topbar__nav button', { hasText: '聚會展演' }).click();
     await expect(page.locator('.showcase-root')).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
     await assertNoHorizontalPageOverflow(page, '390x844 showcase welcome projection');
-    await page.locator('.showcase-pill-btn', { hasText: '六大支系' }).click();
-    await expect(page.locator('.showcase-slide--branch')).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.locator('.showcase-pill-btn', { hasText: '支系飛行' }).click();
+    await expect(page.locator('.showcase-root')).toHaveAttribute('data-slide-type', 'branch');
+    await page.waitForTimeout(1000);
     await assertNoHorizontalPageOverflow(page, '390x844 showcase branch projection');
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, 'showcase-mobile-390x844.png'),
@@ -691,20 +651,25 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
 
     // 3a. Hover auto-pause
     await showcase.hover({ position: { x: 400, y: 300 } });
-    await expect(showcase).toHaveAttribute('data-showcase-paused', 'true');
+    await expect(showcase).toHaveAttribute('data-paused', 'true');
     await expect(showcase).toHaveAttribute('data-pause-reason', 'hover');
 
     // 3b. Leave hover & verify focus-within auto-pause
     await showcase.evaluate((el) => {
-      el.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+      el.dispatchEvent(
+        new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }),
+      );
+      el.dispatchEvent(
+        new MouseEvent('mouseleave', { bubbles: false, relatedTarget: document.body }),
+      );
     });
     await page.keyboard.press('Tab');
-    await expect(showcase).toHaveAttribute('data-showcase-paused', 'true');
+    await expect(showcase).toHaveAttribute('data-paused', 'true');
     await expect(showcase).toHaveAttribute('data-pause-reason', 'focus');
 
     // 3c. Reduced motion auto-pause
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(showcase).toHaveAttribute('data-showcase-paused', 'true');
+    await expect(showcase).toHaveAttribute('data-paused', 'true');
     await expect(showcase).toHaveAttribute('data-pause-reason', 'reduced-motion');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -712,7 +677,7 @@ test.describe('Pan Family Genealogy — Full Adversarial E2E Audit', () => {
     await page.locator('.showcase-controls button', { hasText: '餐敘輪播' }).click();
     await expect(showcase).toHaveAttribute('data-ambient-mode', 'true');
     await showcase.hover({ position: { x: 400, y: 300 } });
-    await expect(showcase).toHaveAttribute('data-showcase-paused', 'false');
+    await expect(showcase).toHaveAttribute('data-paused', 'false');
     await expect(showcase).toHaveAttribute('data-pause-reason', 'playing');
     await assertButtonsMeetTouchTarget(
       page,

@@ -189,7 +189,7 @@ describe('Audit #2: Malicious Data Resilience & Anti-Cycle Safeguards', () => {
         onExitShowcase={vi.fn()}
       />,
     );
-    expect(screen.getByRole('heading', { name: '潘家家族祖譜' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /潘家家族祖譜/ })).toBeTruthy();
     showcaseView.unmount();
   });
 });
